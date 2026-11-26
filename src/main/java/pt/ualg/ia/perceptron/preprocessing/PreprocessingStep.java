@@ -38,6 +38,24 @@ public enum PreprocessingStep {
     }
   },
 
+  /**
+   * Adaptive median filter: a pixel is replaced by the median of its 3x3 neighbourhood only when it
+   * differs from that median by more than a tolerance. Isolated noise is removed while the pixels
+   * of thin strokes, which agree with their neighbours along the stroke, are preserved.
+   */
+  DESPECKLE {
+    @Override
+    public double[] apply(double[] image) {
+      double[] median = MEDIAN.apply(image);
+      double[] out = new double[Images.SIZE];
+      for (int k = 0; k < Images.SIZE; k++) {
+        boolean outlier = Math.abs(image[k] - median[k]) > DESPECKLE_TOLERANCE;
+        out[k] = outlier ? median[k] : image[k];
+      }
+      return out;
+    }
+  },
+
   /** Translates the digit so that its centre of mass lies on the centre of the image. */
   CENTER {
     @Override
@@ -85,6 +103,7 @@ public enum PreprocessingStep {
 
   private static final int MEDIAN_WINDOW = 9;
   private static final double BLUR_SIGMA = 0.6;
+  private static final double DESPECKLE_TOLERANCE = 0.6;
   private static final double TARGET_SPREAD = 4.95;
 
   /**

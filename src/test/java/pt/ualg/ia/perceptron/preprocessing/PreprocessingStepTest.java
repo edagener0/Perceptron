@@ -25,6 +25,21 @@ class PreprocessingStepTest {
   }
 
   @Test
+  void despeckleRemovesOnlyPixelsThatDisagreeWithTheirNeighbours() {
+    double[] image = TestData.rectangle(4, 8, 12, 3);
+    image[0] = 1.0;
+    image[2 * Images.SIDE + 2] = 0.4;
+    double[] out = PreprocessingStep.DESPECKLE.apply(image);
+    assertEquals(0.0, out[0]);
+    assertEquals(0.4, out[2 * Images.SIDE + 2]);
+    for (int r = 5; r < 15; r++) {
+      for (int c = 8; c < 11; c++) {
+        assertEquals(1.0, out[r * Images.SIDE + c], "stroke pixel " + r + "," + c);
+      }
+    }
+  }
+
+  @Test
   void centerMovesTheCentreOfMassToTheMiddle() {
     double[] out = PreprocessingStep.CENTER.apply(TestData.rectangle(0, 0, 4, 4));
     Moments m = Moments.of(out);
