@@ -88,7 +88,7 @@ public record TrainingConfig(
     private int maxEpochs = 300;
     private int patience = 30;
     private double minDelta = 1e-6;
-    private int augmentedCopies = 4;
+    private int augmentedCopies = 8;
     private LossFunction loss = LossFunction.CROSS_ENTROPY;
     private double initScale = 0.01;
 

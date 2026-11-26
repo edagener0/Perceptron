@@ -53,7 +53,7 @@ record TrainingOptions(
         --batch-size N           examples per update (default 16)
         --max-epochs N           maximum epochs (default 300)
         --patience N             early stopping patience in epochs (default 30)
-        --copies N               augmented copies per image and epoch (default 4)
+        --copies N               augmented copies per image and epoch (default 8)
         --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 1.3)
         --augment-noise X        intensity of the noise (default 1.3)
         --train-fraction X       fraction used for training (default 0.8)
