@@ -47,7 +47,7 @@ record TrainingOptions(
         --pipeline STEPS         preprocessing: none or a list of median,center,deskew,normalize,blur
                                  (default deskew)
         --loss NAME              mse or cross-entropy (default cross-entropy)
-        --learning-rate X        step size (default 0.05)
+        --learning-rate X        step size (default 0.01)
         --momentum X             momentum in [0, 1) (default 0.9)
         --l2 X                   weight decay (default 1e-4)
         --batch-size N           examples per update (default 16)

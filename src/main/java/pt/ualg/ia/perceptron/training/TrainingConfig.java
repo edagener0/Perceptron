@@ -81,7 +81,7 @@ public record TrainingConfig(
 
   /** Fluent builder of {@link TrainingConfig}. */
   public static final class Builder {
-    private double learningRate = 0.05;
+    private double learningRate = 0.01;
     private double momentum = 0.9;
     private double l2 = 1e-4;
     private int batchSize = 16;
