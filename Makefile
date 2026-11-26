@@ -93,17 +93,17 @@ spotbugs: compile $(DEPS_STAMP) ## Bytecode analysis with SpotBugs
 
 lint: format-check checkstyle pmd spotbugs ## Run every formatter and linter check
 
-unit-test: compile-tests $(DEPS_STAMP) ## Run the unit tests (*Test) with coverage
+unit-test: compile-tests $(DEPS_STAMP) ## Run the unit tests with coverage
 	@mkdir -p $(JACOCO_DIR) && rm -f $(JACOCO_EXEC)
 	$(JAVA) -javaagent:$(JACOCO_AGENT)=destfile=$(JACOCO_EXEC),append=true \
 	  -jar $(JUNIT_JAR) execute --class-path $(MAIN_OUT):$(TEST_OUT) --scan-class-path \
-	  --include-classname '.*Test' --fail-if-no-tests --disable-banner --details=summary
+	  --include-classname '.*Test' --exclude-classname '.*IntegrationTest' --fail-if-no-tests --disable-banner --details=summary
 
-integration-test: compile-tests $(DEPS_STAMP) ## Run the integration tests (*IT) with coverage
+integration-test: compile-tests $(DEPS_STAMP) ## Run the integration tests with coverage
 	@mkdir -p $(JACOCO_DIR)
 	$(JAVA) -javaagent:$(JACOCO_AGENT)=destfile=$(JACOCO_EXEC),append=true \
 	  -jar $(JUNIT_JAR) execute --class-path $(MAIN_OUT):$(TEST_OUT) --scan-class-path \
-	  --include-classname '.*IT' --fail-if-no-tests --disable-banner --details=summary
+	  --include-classname '.*IntegrationTest' --fail-if-no-tests --disable-banner --details=summary
 
 test: unit-test integration-test ## Run all tests
 
