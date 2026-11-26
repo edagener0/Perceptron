@@ -1,0 +1,39 @@
+As principais conclusões do trabalho são as seguintes:
+
+\begin{enumerate}
+  \item \textbf{Um perceptrão chega para separar 3 de 8 com elevada exatidão.} O modelo final
+    classifica corretamente 98,7\% das 1000 imagens fornecidas, 98,0\% das imagens de validação
+    originais e cerca de 96,5\% das imagens de validação perturbadas, com apenas 401 pesos.
+  \item \textbf{A maior melhoria veio da representação das entradas, não do otimizador.} Um
+    classificador linear sobre píxeis não é invariante a translações nem a inclinações. Centrar
+    o dígito e remover a inclinação com os momentos da imagem (\emph{deskew}) reduziu o MSE de
+    validação em imagens perturbadas para cerca de um terço, enquanto as variações da taxa de
+    aprendizagem, de L2 ou do número de cópias mudaram a \emph{accuracy} em poucas décimas de ponto
+    percentual. A remoção adaptativa de ruído impulsivo antes do \emph{deskew} trouxe um ganho
+    adicional nas imagens com ruído, praticamente sem prejudicar as limpas. A normalização faz parte
+    do modelo e não acrescenta nenhum peso, o que também é
+    relevante para o critério de desempate do Kaggle.
+  \item \textbf{A \emph{data augmentation} é necessária para generalizar para o conjunto de
+    avaliação.} Treinar só com as imagens originais dá bons resultados nessas imagens mas pior
+    desempenho nas perturbadas. Gerar perturbações novas em cada época, com uma intensidade
+    ligeiramente superior à esperada, torna os pesos mais suaves e robustos.
+  \item \textbf{A entropia cruzada é preferível ao erro quadrático para treinar}, por não sofrer
+    com a saturação da sigmoide: converge em muito menos épocas para um MSE de validação igual ou
+    inferior. O MSE continua a ser o critério de paragem e de seleção, como pedido.
+  \item \textbf{A validação tem de refletir a distribuição de avaliação.} Medir o MSE de
+    validação em imagens perturbadas, com perturbações fixas, tornou a paragem antecipada e a
+    escolha de hiperparâmetros coerentes com o objetivo real, que é classificar dígitos com ruído
+    e pequenas transformações.
+  \item \textbf{Práticas de engenharia aumentam a confiança nos resultados.} Os testes com 100\% de
+    cobertura detetaram, por exemplo, uma conversão de espaço de cor na escrita das figuras PNG;
+    a análise estática obrigou a tratar casos-limite (caminhos sem diretório pai, valores NaN); e
+    a reprodutibilidade por sementes permite que qualquer elemento do grupo obtenha exatamente os
+    mesmos números com \code{make experiment} e \code{make train}.
+\end{enumerate}
+
+Como trabalho futuro, poderiam ser exploradas outras formas de manter um único neurónio e
+melhorar a robustez, por exemplo características invariantes adicionais calculadas a partir da
+imagem, ou a escolha da intensidade de cada tipo de perturbação separadamente quando o conjunto de
+avaliação for conhecido. A limitação fundamental mantém-se: um único perceptrão define uma
+fronteira de decisão linear, pelo que dígitos muito deformados ou ambíguos continuarão a ser
+confundidos.

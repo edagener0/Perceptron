@@ -1,0 +1,18 @@
+% Tables read from the CSV files written by `make experiment`.
+\pgfplotstableset{
+  columns/mild_accuracy/.style={column name={Acc. leve}, fixed, precision=4, zerofill},
+}
+
+\newcommand{\sweeptable}[3]{%
+  \pgfplotstabletypeset[
+    columns={#2,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch},
+    columns/#2/.style={column name={#3}, string type, column type=r},
+  ]{\csvdir/#1}%
+}
+
+\newcommand{\preprocessingtable}{%
+  \pgfplotstabletypeset[
+    columns={pipeline,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,
+      best_epoch},
+  ]{\csvdir/preprocessing.csv}%
+}
