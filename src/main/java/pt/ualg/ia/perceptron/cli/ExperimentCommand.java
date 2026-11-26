@@ -7,7 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Random;
 import java.util.stream.LongStream;
+import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.data.OutputFiles;
 import pt.ualg.ia.perceptron.evaluation.Metrics;
@@ -20,8 +22,15 @@ import pt.ualg.ia.perceptron.training.TrainingResult;
 /**
  * Compares preprocessing pipelines and loss functions by repeated stratified hold-out: each
  * combination is trained on several random splits and the validation metrics are averaged.
+ *
+ * <p>Besides the validation set perturbed with the reference intensity, accuracy is also measured
+ * on a mildly perturbed copy (intensity {@value #MILD_INTENSITY}), closer to the "small" noise and
+ * transformations announced for the evaluation set.
  */
 final class ExperimentCommand implements Command {
+
+  /** Intensity of the mild perturbations of the additional validation set. */
+  static final double MILD_INTENSITY = 0.5;
 
   private static final String USAGE =
       """
@@ -64,7 +73,7 @@ final class ExperimentCommand implements Command {
     OutputFiles.prepare(output);
     try (BufferedWriter w = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
       String header =
-          "pipeline,loss,validation_mse,augmented_accuracy,original_accuracy,best_epoch";
+          "pipeline,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch";
       w.write(header + "\n");
       out.println(header);
       for (String pipelineSpec : pipelines) {
@@ -104,13 +113,14 @@ final class ExperimentCommand implements Command {
     }
     return String.format(
         Locale.ROOT,
-        "%s,%s,%.5f,%.4f,%.4f,%.1f",
+        "%s,%s,%.5f,%.4f,%.4f,%.4f,%.1f",
         pipeline.toString().replace(',', '+'),
         loss.id(),
         mean[0],
         mean[1],
         mean[2],
-        mean[3]);
+        mean[3],
+        mean[4]);
   }
 
   private static double[] trainOnSplit(
@@ -119,10 +129,17 @@ final class ExperimentCommand implements Command {
     TrainingData data = options.trainingData(split, seed);
     TrainingResult r = trainer.train(data, seed);
     Dataset original = options.pipeline().apply(split.validation());
+    Dataset mild =
+        options
+            .pipeline()
+            .apply(
+                new RandomAugmenter(MILD_INTENSITY, MILD_INTENSITY)
+                    .expand(split.validation(), options.monitorCopies(), new Random(seed)));
     return new double[] {
       r.validationMse(),
       Metrics.confusion(r.perceptron(), data.validationMonitor(), 0.5).accuracy(),
       Metrics.confusion(r.perceptron(), original, 0.5).accuracy(),
+      Metrics.confusion(r.perceptron(), mild, 0.5).accuracy(),
       r.history().bestEpoch()
     };
   }

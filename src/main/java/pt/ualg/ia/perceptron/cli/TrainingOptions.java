@@ -35,7 +35,7 @@ record TrainingOptions(
     long splitSeed,
     int monitorCopies) {
 
-  static final String DEFAULT_PIPELINE = "deskew";
+  static final String DEFAULT_PIPELINE = "despeckle,deskew";
   static final double DEFAULT_AUGMENTATION = 1.3;
   static final int DEFAULT_MONITOR_COPIES = 10;
 
@@ -44,8 +44,8 @@ record TrainingOptions(
       """
         --data PATH              training images (default data/dataset.csv)
         --labels PATH            training labels (default data/labels.csv)
-        --pipeline STEPS         preprocessing: none or a list of median,center,deskew,normalize,blur
-                                 (default deskew)
+        --pipeline STEPS         preprocessing: none or a list of median,despeckle,center,deskew,
+                                 normalize,blur (default despeckle,deskew)
         --loss NAME              mse or cross-entropy (default cross-entropy)
         --learning-rate X        step size (default 0.01)
         --momentum X             momentum in [0, 1) (default 0.9)

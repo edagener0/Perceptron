@@ -51,7 +51,7 @@ Outros comandos úteis:
 
 ## Abordagem
 
-1. As imagens são limitadas a [0, 1] e normalizadas por *deskew*: os momentos de segunda ordem
+1. As imagens são limitadas a [0, 1] e filtradas (remoção de píxeis isolados) e normalizadas por *deskew*: os momentos de segunda ordem
    estimam a inclinação do traço, que é removida, e o centro de massa é deslocado para o centro.
 2. Em cada época são geradas novas cópias aumentadas (rotação, escala, *shear*, translação,
    distorção elástica, espessura do traço e ruído) de cada imagem de treino.
