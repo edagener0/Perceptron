@@ -136,13 +136,8 @@ predict: compile ## Write the Kaggle submission: make predict EVAL=path/evalX.cs
 evaluate: compile ## Accuracy of the saved model on the labelled data
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main evaluate --model $(MODEL) $(ARGS)
 
-experiment: compile ## Compare preprocessing pipelines and losses (results in reports/)
-	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main experiment \
-	  --pipelines 'none;center;deskew;normalize;median+deskew;deskew+blur' \
-	  --losses 'mse;cross-entropy' --augment-geometry 1 --augment-noise 1 \
-	  --output reports/experiments.csv $(ARGS)
-	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main experiment \
-	  --pipelines 'deskew' --losses 'cross-entropy' $(ARGS) --output reports/experiments-final.csv
+experiment: compile ## Reproduce the experiments of the report (results in reports/experiments)
+	scripts/run-experiments.sh
 
 figures: compile ## Figures of digits, augmentation, preprocessing and weights
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main preview --model $(MODEL)
@@ -155,12 +150,11 @@ diagram: ## Export the draw.io class diagram to PDF
 report: ## Build the report PDF (LaTeX)
 	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error relatorio.tex
 
-zip: report javadoc ## Build the submission zip with report, code, tests, javadoc and model
+zip: report javadoc ## Build the submission zip (report, code, tests, javadoc, model)
 	@rm -rf $(DIST) && mkdir -p $(DIST)/$(GROUP)
 	cp report/relatorio.pdf $(DIST)/$(GROUP)/
-	git archive --format=tar HEAD -- src config scripts models reports docs/class-diagram.drawio \
-	  docs/class-diagram.pdf data Makefile README.md .github .editorconfig .gitignore \
-	  report/relatorio.tex report/references.bib | tar -x -C $(DIST)/$(GROUP)
+	git archive --format=tar HEAD -- src config scripts models reports report docs data \
+	  Makefile README.md .github .editorconfig .gitignore | tar -x -C $(DIST)/$(GROUP)
 	cp -r $(BUILD)/javadoc $(DIST)/$(GROUP)/javadoc
 	cd $(DIST) && rm -f ../../$(ZIP_NAME) && zip -qr ../../$(ZIP_NAME) $(GROUP)
 	@echo "Created $(ZIP_NAME)"

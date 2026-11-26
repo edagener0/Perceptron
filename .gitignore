@@ -20,3 +20,7 @@ report/*.fdb_latexmk
 report/*.synctex.gz
 evalX.csv
 lib/
+report/relatorio.pdf
+report/*.log
+*.zip
+submission.csv
