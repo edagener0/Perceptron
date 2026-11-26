@@ -1,0 +1,92 @@
+package pt.ualg.ia.perceptron.training;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Random;
+import org.junit.jupiter.api.Test;
+import pt.ualg.ia.perceptron.TestData;
+import pt.ualg.ia.perceptron.augmentation.Augmenter;
+import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
+import pt.ualg.ia.perceptron.data.Dataset;
+import pt.ualg.ia.perceptron.evaluation.Metrics;
+import pt.ualg.ia.perceptron.preprocessing.Pipeline;
+
+class TrainerTest {
+
+  private static final Pipeline NONE = Pipeline.parse("none");
+
+  private static TrainingData data() {
+    Dataset.Split split = TestData.bars(30, 1).stratifiedSplit(0.8, new Random(2));
+    return TrainingData.of(split, Augmenter.NONE, NONE, 0, 3);
+  }
+
+  @Test
+  void learnsLinearlySeparableProblem() {
+    for (LossFunction loss : LossFunction.values()) {
+      TrainingConfig config =
+          TrainingConfig.builder()
+              .loss(loss)
+              .learningRate(0.5)
+              .augmentedCopies(0)
+              .maxEpochs(60)
+              .build();
+      TrainingData data = data();
+      TrainingResult r = new Trainer(config, Augmenter.NONE, NONE).train(data, 7);
+      assertEquals(
+          1.0,
+          Metrics.confusion(r.perceptron(), data.validationMonitor(), 0.5).accuracy(),
+          loss.id());
+      assertTrue(r.validationMse() < r.history().validationMse()[0]);
+      assertEquals(7, r.seed());
+    }
+  }
+
+  @Test
+  void stopsAfterMaxEpochs() {
+    TrainingConfig config = TrainingConfig.builder().maxEpochs(3).augmentedCopies(1).build();
+    Trainer trainer = new Trainer(config, RandomAugmenter.standard(), NONE);
+    TrainingResult r = trainer.train(data(), 1);
+    assertEquals(3, r.history().epochs());
+    assertSame(config, trainer.config());
+    assertSame(NONE, trainer.pipeline());
+  }
+
+  @Test
+  void stopsEarlyWhenValidationDoesNotImprove() {
+    TrainingConfig config =
+        TrainingConfig.builder()
+            .learningRate(1e-9)
+            .momentum(0)
+            .minDelta(1)
+            .patience(2)
+            .augmentedCopies(0)
+            .build();
+    TrainingResult r = new Trainer(config, Augmenter.NONE, NONE).train(data(), 1);
+    assertEquals(0, r.history().bestEpoch());
+    assertEquals(2, r.history().epochs());
+  }
+
+  @Test
+  void isReproducible() {
+    TrainingConfig config = TrainingConfig.builder().maxEpochs(4).build();
+    Trainer trainer = new Trainer(config, RandomAugmenter.standard(), Pipeline.parse("deskew"));
+    TrainingData data = data();
+    assertEquals(trainer.train(data, 5).perceptron(), trainer.train(data, 5).perceptron());
+  }
+
+  @Test
+  void multiStartSortsRunsByValidationMse() {
+    TrainingConfig config = TrainingConfig.builder().maxEpochs(5).augmentedCopies(0).build();
+    MultiStartTrainer trainer = new MultiStartTrainer(new Trainer(config, Augmenter.NONE, NONE));
+    List<TrainingResult> results = trainer.trainAll(data(), 10, 4);
+    assertEquals(4, results.size());
+    for (int i = 1; i < results.size(); i++) {
+      assertTrue(results.get(i - 1).validationMse() <= results.get(i).validationMse());
+    }
+    assertThrows(IllegalArgumentException.class, () -> trainer.trainAll(data(), 1, 0));
+  }
+}
