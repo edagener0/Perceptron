@@ -2,7 +2,6 @@ package pt.ualg.ia.perceptron.cli;
 
 import java.io.IOException;
 import java.io.PrintStream;
-import java.io.UncheckedIOException;
 import java.util.List;
 
 /** Command-line interface: dispatches to the sub-commands and maps failures to exit codes. */
@@ -63,7 +62,7 @@ public final class Cli {
       err.println("error: " + e.getMessage());
       err.print(command.usage());
       return USAGE_ERROR;
-    } catch (IOException | UncheckedIOException e) {
+    } catch (IOException e) {
       err.println("error: " + e);
       return IO_ERROR;
     }
