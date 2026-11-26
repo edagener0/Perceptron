@@ -1,6 +1,7 @@
 package pt.ualg.ia.perceptron.data;
 
 import java.awt.image.BufferedImage;
+import java.awt.image.WritableRaster;
 import java.io.IOException;
 import java.nio.file.Path;
 import javax.imageio.ImageIO;
@@ -34,10 +35,10 @@ public final class ImageGridWriter {
     int cell = (Images.SIDE + GAP) * zoom;
     BufferedImage canvas =
         new BufferedImage(columns * cell, rows * cell, BufferedImage.TYPE_BYTE_GRAY);
-    int separator = grey(SEPARATOR_GREY);
+    WritableRaster raster = canvas.getRaster();
     for (int y = 0; y < canvas.getHeight(); y++) {
       for (int x = 0; x < canvas.getWidth(); x++) {
-        canvas.setRGB(x, y, separator);
+        raster.setSample(x, y, 0, SEPARATOR_GREY);
       }
     }
     for (int n = 0; n < images.length; n++) {
@@ -47,15 +48,11 @@ public final class ImageGridWriter {
       for (int y = 0; y < Images.SIDE * zoom; y++) {
         for (int x = 0; x < Images.SIDE * zoom; x++) {
           double v = Images.clip(images[n][y / zoom * Images.SIDE + x / zoom]);
-          canvas.setRGB(left + x, top + y, grey((int) Math.round(v * 255)));
+          raster.setSample(left + x, top + y, 0, (int) Math.round(v * 255));
         }
       }
     }
     OutputFiles.prepare(path);
     ImageIO.write(canvas, "png", path.toFile());
-  }
-
-  private static int grey(int level) {
-    return level << 16 | level << 8 | level;
   }
 }
