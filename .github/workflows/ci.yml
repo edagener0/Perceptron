@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['21', '25']
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Cache build tools
+        uses: actions/cache@v6
+        with:
+          path: lib
+          key: tools-${{ hashFiles('config/dependencies.txt', 'scripts/fetch-deps.sh') }}
+
+      - name: Download and verify build tools
+        run: make deps
+
+      - name: Check formatting
+        run: make format-check
+
+      - name: Checkstyle
+        run: make checkstyle
+
+      - name: PMD
+        run: make pmd
+
+      - name: SpotBugs
+        run: make spotbugs
+
+      - name: Tests with 100% coverage
+        run: make coverage
+
+      - name: Javadoc
+        run: make javadoc
+
+      - name: Executable jar
+        run: make jar
+
+      - name: Smoke test of the saved model
+        run: java -jar build/perceptron.jar evaluate --copies 2
+
+      - name: Upload coverage report
+        if: always() && matrix.java == '21'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: build/jacoco/html
+          if-no-files-found: ignore
+
+      - name: Upload Javadoc
+        if: matrix.java == '21'
+        uses: actions/upload-artifact@v7
+        with:
+          name: javadoc
+          path: build/javadoc
