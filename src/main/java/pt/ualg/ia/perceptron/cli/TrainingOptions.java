@@ -1,0 +1,137 @@
+package pt.ualg.ia.perceptron.cli;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Random;
+import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
+import pt.ualg.ia.perceptron.data.CsvFiles;
+import pt.ualg.ia.perceptron.data.Dataset;
+import pt.ualg.ia.perceptron.preprocessing.Pipeline;
+import pt.ualg.ia.perceptron.training.LossFunction;
+import pt.ualg.ia.perceptron.training.Trainer;
+import pt.ualg.ia.perceptron.training.TrainingConfig;
+import pt.ualg.ia.perceptron.training.TrainingData;
+
+/**
+ * Options shared by the commands that train perceptrons, with the defaults selected by the
+ * experiments described in the report.
+ *
+ * @param data path of {@code dataset.csv}
+ * @param labels path of {@code labels.csv}
+ * @param config gradient descent hyperparameters
+ * @param augmenter augmentation of the training images
+ * @param pipeline preprocessing pipeline
+ * @param trainFraction fraction of each class used for training
+ * @param splitSeed seed of the training/validation split
+ * @param monitorCopies augmented copies per example in the monitoring sets
+ */
+record TrainingOptions(
+    Path data,
+    Path labels,
+    TrainingConfig config,
+    RandomAugmenter augmenter,
+    Pipeline pipeline,
+    double trainFraction,
+    long splitSeed,
+    int monitorCopies) {
+
+  static final String DEFAULT_PIPELINE = "deskew";
+  static final double DEFAULT_AUGMENTATION = 1.3;
+  static final int DEFAULT_MONITOR_COPIES = 10;
+
+  /** Usage text of the shared options. */
+  static final String USAGE =
+      """
+        --data PATH              training images (default data/dataset.csv)
+        --labels PATH            training labels (default data/labels.csv)
+        --pipeline STEPS         preprocessing: none or a list of median,center,deskew,normalize,blur
+                                 (default deskew)
+        --loss NAME              mse or cross-entropy (default cross-entropy)
+        --learning-rate X        step size (default 0.05)
+        --momentum X             momentum in [0, 1) (default 0.9)
+        --l2 X                   weight decay (default 1e-4)
+        --batch-size N           examples per update (default 16)
+        --max-epochs N           maximum epochs (default 300)
+        --patience N             early stopping patience in epochs (default 30)
+        --copies N               augmented copies per image and epoch (default 4)
+        --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 1.3)
+        --augment-noise X        intensity of the noise (default 1.3)
+        --train-fraction X       fraction used for training (default 0.8)
+        --split-seed N           seed of the training/validation split (default 42)
+        --monitor-copies N       augmented copies in the MSE monitoring sets (default 10)
+      """;
+
+  /**
+   * Reads the shared options, using the defaults for the absent ones.
+   *
+   * @param args parsed command line
+   * @return options
+   */
+  static TrainingOptions from(Arguments args) {
+    TrainingConfig defaults = TrainingConfig.builder().build();
+    TrainingConfig config =
+        TrainingConfig.builder()
+            .loss(LossFunction.fromId(args.string("loss", defaults.loss().id())))
+            .learningRate(args.decimal("learning-rate", defaults.learningRate()))
+            .momentum(args.decimal("momentum", defaults.momentum()))
+            .l2(args.decimal("l2", defaults.l2()))
+            .batchSize(args.integer("batch-size", defaults.batchSize()))
+            .maxEpochs(args.integer("max-epochs", defaults.maxEpochs()))
+            .patience(args.integer("patience", defaults.patience()))
+            .augmentedCopies(args.integer("copies", defaults.augmentedCopies()))
+            .build();
+    return new TrainingOptions(
+        args.path("data", "data/dataset.csv"),
+        args.path("labels", "data/labels.csv"),
+        config,
+        new RandomAugmenter(
+            args.decimal("augment-geometry", DEFAULT_AUGMENTATION),
+            args.decimal("augment-noise", DEFAULT_AUGMENTATION)),
+        Pipeline.parse(args.string("pipeline", DEFAULT_PIPELINE)),
+        args.decimal("train-fraction", 0.8),
+        args.integer("split-seed", 42),
+        args.integer("monitor-copies", DEFAULT_MONITOR_COPIES));
+  }
+
+  /**
+   * Loads the labelled dataset.
+   *
+   * @return images clipped to [0, 1] and their targets
+   * @throws IOException if a file cannot be read
+   */
+  Dataset loadDataset() throws IOException {
+    return CsvFiles.readDataset(data, labels);
+  }
+
+  /**
+   * Splits the dataset into stratified training and validation parts.
+   *
+   * @param all labelled dataset
+   * @param seed split seed
+   * @return disjoint parts
+   */
+  Dataset.Split split(Dataset all, long seed) {
+    return all.stratifiedSplit(trainFraction, new Random(seed));
+  }
+
+  /**
+   * Builds the monitoring sets. They are always augmented with the standard ranges, so that runs
+   * trained with different augmentation intensities are compared on the same data.
+   *
+   * @param split training and validation parts
+   * @param seed seed of the monitoring augmentation
+   * @return training data
+   */
+  TrainingData trainingData(Dataset.Split split, long seed) {
+    return TrainingData.of(split, RandomAugmenter.standard(), pipeline, monitorCopies, seed);
+  }
+
+  /**
+   * Creates a trainer with these options.
+   *
+   * @return trainer
+   */
+  Trainer trainer() {
+    return new Trainer(config, augmenter, pipeline);
+  }
+}
