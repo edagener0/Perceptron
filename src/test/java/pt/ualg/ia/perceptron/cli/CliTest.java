@@ -2,6 +2,7 @@ package pt.ualg.ia.perceptron.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -278,6 +279,7 @@ class CliTest {
   @Test
   void stressRejectsMissingVariantsOrAnEmptyValidationSplit() throws IOException {
     assertEquals(Cli.USAGE_ERROR, run("stress", "--copies", "0"));
+    assertEquals(Cli.USAGE_ERROR, run("stress", "--combined-intensity", "-1"));
     Path model = dir.resolve("constant.properties");
     ModelFile.save(model, new Model(new Perceptron(new double[401]), 0.5));
     assertEquals(
@@ -293,5 +295,40 @@ class CliTest {
             "--train-fraction",
             "0.999"));
     assertTrue(err().contains("the split left no validation images"));
+  }
+
+  @Test
+  void changingCombinedIntensityLeavesTheIsolatedScenariosTheSame() throws IOException {
+    Path checkpoint = dir.resolve("bars.properties");
+    double[] weights = new double[401];
+    for (int i = 0; i < 400; i++) {
+      weights[i + 1] = i % 20 < 10 ? -1 : 1;
+    }
+    ModelFile.save(checkpoint, new Model(new Perceptron(weights), 0.5));
+
+    List<String> mild = stress(checkpoint, "0.5");
+    List<String> severe = stress(checkpoint, "6");
+    int last = mild.size() - 1;
+    assertEquals(mild.subList(0, last), severe.subList(0, last));
+    assertTrue(mild.getLast().startsWith("combined,"));
+    assertTrue(severe.getLast().startsWith("combined,"));
+    assertNotEquals(mild.getLast(), severe.getLast());
+  }
+
+  private List<String> stress(Path checkpoint, String intensity) {
+    out.reset();
+    assertEquals(
+        Cli.OK,
+        run(
+            "stress",
+            "--model",
+            checkpoint.toString(),
+            "--data",
+            data.toString(),
+            "--labels",
+            labels.toString(),
+            "--combined-intensity",
+            intensity));
+    return out().lines().toList();
   }
 }

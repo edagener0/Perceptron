@@ -21,6 +21,7 @@ sha256sum. O projeto descarrega as versões fixadas e verifica a soma SHA-256 de
 | --- | --- |
 | `make train` | Treina três sementes numa divisão estratificada 80/20 e guarda o menor MSE de validação. |
 | `make experiment` | Repete a comparação em cinco divisões, com sementes 70 a 74. |
+| `make stress` | Mede o modelo guardado por perturbação e conta os erros de 3 para 8 e de 8 para 3. |
 | `make verify` | Executa formatação, análise estática, testes, cobertura por classe, Javadoc e build do JAR. |
 | `make javadoc` | Gera a referência Java em `build/javadoc/index.html`. |
 | `make report` | Gera `report/relatorio.pdf` com Python 3 e ReportLab. |
@@ -55,9 +56,13 @@ de usar intensidade padrão. O parâmetro `--augment-profile fixed` reproduz o p
 | Perfil fixo anterior | 97,10% | 94,82% | 88,88% |
 | Perfil fixo prolongado | 97,20% | 94,93% | 88,98% |
 | Mistura de intensidades | 97,40% | 94,84% | 88,98% |
+| Reforço de deslocamento | 97,20% | 94,44% | 88,76% |
+| Mistura com perda MSE | 97,70% | 94,81% | 89,14% |
 
-O modelo guardado usa a mistura, que teve resultados semelhantes sob perturbações leves e
-melhorou a média nos originais e sob perturbações padrão face ao perfil fixo anterior.
+O modelo guardado usa a mistura com entropia cruzada. A perda MSE aumentou a média em originais
+e nas perturbações padrão, mas produziu quatro erros adicionais nas 2 400 cópias com perturbações
+combinadas da divisão do modelo guardado. O reforço de deslocamento serve para experimentar um
+cenário em que mover o dígito seja mais frequente.
 Testámos também um classificador RBF sobre os mesmos píxeis como diagnóstico. Atingiu 98,48%
 sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue conserva a unidade
 sigmoide única pedida no enunciado.
@@ -66,6 +71,37 @@ Os conjuntos leve e padrão contêm as imagens reservadas mais dez variantes por
 resultados são locais e dependem da intensidade do gerador. A exatidão oficial será medida no
 Kaggle. `make evaluate` mede os CSV passados ao comando. Com os CSV por defeito, inclui exemplos
 usados no treino.
+
+### Robustez por perturbação
+
+`make stress ARGS='--copies 12'` compara o modelo guardado nos 200 originais reservados e em
+2 400 cópias por cenário. Reproduz a divisão de treino, por defeito com semente 42 e fração 0,8.
+Para um modelo treinado com outros valores, passa os mesmos `--split-seed` e `--train-fraction`.
+O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas as direções de erro.
+
+| Cenário | Exatidão | 3 → 8 | 8 → 3 |
+| --- | ---: | ---: | ---: |
+| Originais | 97,50% | 4 | 1 |
+| Rotação | 95,88% | 56 | 43 |
+| Deslocamento nos dois eixos | 90,42% | 125 | 105 |
+| Ruído isolado | 97,04% | 46 | 25 |
+| Perturbações combinadas | 87,46% | 153 | 148 |
+
+Para simular perturbações mais fortes, usa
+`make stress ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
+sementes 642 a 644, o modelo guardado teve 77,20% com intensidade combinada 1,5 e 66,38% com
+intensidade 2,0. Cada valor agrega 6 000 cópias sintéticas dos 200 originais reservados.
+
+O perfil `shift-focused` usa 60% de cópias deslocadas até 1,5 px por eixo e 40% da mistura.
+Nos [ensaios emparelhados](reports/experiments/paired-stress.csv), subiu de 91,51% para 91,76%
+nos deslocamentos em dois eixos e desceu de 94,84% para 94,44% no cenário leve.
+Os desenhos sintéticos adicionais e a seleção de variantes difíceis também produziram ganhos
+localizados. A previsão continua a usar os 400 valores de entrada tal como estão no CSV.
+
+```bash
+make train MODEL=build/model-shift.properties ARGS='--augment-profile shift-focused --history build/shift-history.csv --runs-report build/shift-runs.csv'
+make stress MODEL=build/model-shift.properties ARGS='--copies 12'
+```
 
 ## Pesquisa de até sete dias no servidor
 

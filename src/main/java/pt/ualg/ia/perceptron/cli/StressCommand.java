@@ -6,7 +6,9 @@ import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Random;
 import java.util.stream.IntStream;
+import pt.ualg.ia.perceptron.augmentation.Augmenter;
 import pt.ualg.ia.perceptron.augmentation.Perturbation;
+import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.evaluation.ConfusionMatrix;
@@ -27,10 +29,13 @@ final class StressCommand implements Command {
         --split-seed N           training/validation split seed (default 42)
         --copies N               variants per validation image and scenario (default 8)
         --seed N                 seed of audit variants (default 773)
+        --combined-intensity X   geometry and noise intensity for the combined scenario (default 1)
       """;
 
   /** Creates the stateless stress command. */
-  StressCommand() {}
+  StressCommand() {
+    // The audit parameters are supplied on each run.
+  }
 
   @Override
   public String name() {
@@ -51,10 +56,12 @@ final class StressCommand implements Command {
     long splitSeed = args.integer("split-seed", 42);
     final long seed = args.integer("seed", 773);
     int copies = args.integer("copies", 8);
+    double intensity = args.decimal("combined-intensity", 1);
     args.rejectUnused();
     if (copies < 1) {
       throw new IllegalArgumentException("--copies must be positive");
     }
+    final Augmenter combined = new RandomAugmenter(intensity, intensity);
 
     Model model = ModelFile.load(modelPath);
     Dataset raw = CsvFiles.readDataset(dataPath, labelsPath);
@@ -65,7 +72,8 @@ final class StressCommand implements Command {
     out.println("perturbation,images,correct,accuracy,three_as_eight,eight_as_three");
     report(out, "original", model, heldOut);
     for (Perturbation scenario : Perturbation.values()) {
-      Dataset expanded = scenario.expand(heldOut, copies, new Random(seed + scenario.ordinal()));
+      Augmenter augmenter = scenario == Perturbation.COMBINED ? combined : scenario;
+      Dataset expanded = augmenter.expand(heldOut, copies, new Random(seed + scenario.ordinal()));
       int[] variants = IntStream.range(heldOut.size(), expanded.size()).toArray();
       report(out, scenario.id(), model, expanded.select(variants));
     }

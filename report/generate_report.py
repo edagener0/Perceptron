@@ -41,11 +41,11 @@ STYLES = {
     ),
     "subhead": ParagraphStyle(
         "Subhead", fontName="Helvetica-Bold", fontSize=13, leading=17,
-        textColor=DARK, spaceBefore=13, spaceAfter=6, keepWithNext=True,
+        textColor=DARK, spaceBefore=12, spaceAfter=5, keepWithNext=True,
     ),
     "body": ParagraphStyle(
-        "Body", fontName="Helvetica", fontSize=10.5, leading=15,
-        textColor=TEXT, spaceAfter=8,
+        "Body", fontName="Helvetica", fontSize=10.5, leading=14,
+        textColor=TEXT, spaceAfter=7,
     ),
     "caption": ParagraphStyle(
         "Caption", fontName="Helvetica", fontSize=9, leading=12,
@@ -82,16 +82,16 @@ def table(values: list[list[str]], widths: list[int]) -> Table:
         ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ("FONTNAME", (0, 1), (-1, -1), "Helvetica"),
         ("FONTSIZE", (0, 0), (-1, -1), 9.5),
-        ("TOPPADDING", (0, 0), (-1, -1), 7),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ("LINEBELOW", (0, -1), (-1, -1), 0.6, RULE),
     ]))
     return grid
 
 
 def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
-    chart = Drawing(WIDTH, 220)
-    left, right, bottom, top = 43, WIDTH - 14, 43, 182
+    chart = Drawing(WIDTH, 202)
+    left, right, bottom, top = 43, WIDTH - 14, 43, 164
     last_epoch = int(history[-1]["epoch"])
     low, high = log10(0.05), log10(0.30)
 
@@ -130,8 +130,8 @@ def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
     for key, label, colour, legend_x in series:
         points = [(x_pos(int(row["epoch"])), y_pos(float(row[key]))) for row in history]
         chart.add(PolyLine(points, strokeColor=colour, strokeWidth=1.6))
-        chart.add(Line(legend_x, 207, legend_x + 18, 207, strokeColor=colour, strokeWidth=1.8))
-        chart.add(String(legend_x + 23, 204, label, fontName="Helvetica", fontSize=9,
+        chart.add(Line(legend_x, 189, legend_x + 18, 189, strokeColor=colour, strokeWidth=1.8))
+        chart.add(String(legend_x + 23, 186, label, fontName="Helvetica", fontSize=9,
                          fillColor=TEXT))
     return chart
 
@@ -151,6 +151,8 @@ def generate() -> None:
     history = rows("reports/raw-history.csv")
     runs = rows("reports/raw-runs.csv")
     comparison = rows("reports/experiments/raw.csv")
+    stress = rows("reports/experiments/perturbations.csv")
+    paired_stress = rows("reports/experiments/paired-stress.csv")
     model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
     metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
     selected = next(row for row in comparison if row["profile"] == "mixed")
@@ -164,6 +166,8 @@ def generate() -> None:
         "selected": "Fixo anterior",
         "extended": "Fixo prolongado",
         "mixed": "Mistura",
+        "shift-focused": "Reforço desloc.",
+        "mse": "Mistura, perda MSE",
     }
     for row in comparison:
         result_table.append([
@@ -177,6 +181,32 @@ def generate() -> None:
             row["seed"], row["best_epoch"], decimal(row["train_mse"], 6),
             decimal(row["validation_mse"], 6), percent(row["validation_accuracy"]),
         ])
+
+    scenarios = {
+        "original": "Originais",
+        "rotation": "Rotação",
+        "shift": "Deslocamento em dois eixos",
+        "horizontal_shift": "Deslocamento horizontal",
+        "vertical_shift": "Deslocamento vertical",
+        "noise": "Ruído",
+        "scale": "Escala",
+        "stroke": "Espessura",
+        "elastic": "Distorção elástica",
+        "combined": "Perturbações combinadas",
+    }
+    stress_table = [["Cenário", "Imagens", "Exatidão", "3 como 8", "8 como 3"]]
+    for row in stress:
+        stress_table.append([
+            scenarios[row["perturbation"]], row["images"], percent(row["accuracy"]),
+            row["three_as_eight"], row["eight_as_three"],
+        ])
+    shift_scores = {}
+    for profile in ("mixed", "shift-focused"):
+        shifts = [row for row in paired_stress
+                  if row["profile"] == profile and row["perturbation"] == "shift"]
+        shift_scores[profile] = percent(
+            sum(int(row["correct"]) for row in shifts) / sum(int(row["images"]) for row in shifts)
+        )
 
     story = [
         paragraph("Inteligência Artificial 2026/27 • Universidade do Algarve", "caption"),
@@ -299,15 +329,62 @@ def generate() -> None:
             f"{percent(extended['mild_accuracy'])} no cenário leve."
         ),
         PageBreak(),
+        paragraph("Robustez por tipo de perturbação", "heading"),
+        paragraph(
+            "A auditoria deu ao perceptrão os 200 originais reservados e 2 400 cópias "
+            "sintéticas novas em cada cenário. A rotação varia até 15° e o deslocamento "
+            "até 1,5 px por eixo. A avaliação usa o limiar de 0,5 e conta os erros de "
+            "cada classe em separado."
+        ),
+        table(stress_table, [193, 72, 81, 65, 68]),
+        paragraph(
+            "Tabela 3. Auditoria do modelo guardado na divisão de semente 42. A linha de "
+            "perturbações combinadas usa apenas cópias e uma semente distinta da "
+            "monitorização da Tabela 2.", "caption",
+        ),
+        paragraph(
+            "Ao aumentar a intensidade combinada do gerador para 1,5 e 2,0, o modelo "
+            "obteve 77,20% e 66,38% respetivamente. Cada valor agrega 6 000 cópias dos "
+            "mesmos 200 originais. A opção <font name='Courier'>--combined-intensity</font> "
+            "controla esta simulação."
+        ),
+        paragraph("Treino focado em deslocamentos", "subhead"),
+        paragraph(
+            "O perfil <font name='Courier'>shift-focused</font> dedica 60% das variantes "
+            "de treino a deslocar o dígito. Nas cinco divisões, a exatidão sob deslocamento "
+            f"em dois eixos passou de {shift_scores['mixed']} para {shift_scores['shift-focused']}. "
+            "A média no cenário leve desceu de 94,84% para 94,44%. A configuração do modelo "
+            "guardado continua a usar a mistura de intensidades com entropia cruzada."
+        ),
+        paragraph("Outros ensaios", "subhead"),
+        paragraph(
+            "Aumentar de quatro para doze cópias por original em cada época, selecionar "
+            "variantes com menor margem e penalizar diferenças entre pesos vizinhos "
+            "não trouxe uma melhoria consistente. Também testámos desenhos procedurais e "
+            "novas rasterizações de trajetórias reais de caneta de Pen-Based Digits [5] "
+            "e UJI Pen Characters [6]. Estas fontes foram usadas em ensaios de diagnóstico. "
+            "Os pesos entregues foram obtidos com os dados do enunciado e cópias sintéticas."
+        ),
+        paragraph(
+            "Em seis divisões adicionais, aumentar de 800 para 900 originais de treino "
+            "mantendo as mesmas 100 imagens de validação por divisão subiu a média de "
+            "87,36% para 87,67% no cenário padrão. A média no cenário leve passou de "
+            "94,62% para 94,59%."
+        ),
+        paragraph(
+            "<font name='Courier'>make stress ARGS='--copies 12'</font> reproduz a auditoria. "
+            "<font name='Courier'>make experiment</font> repete a comparação emparelhada."
+        ),
+        PageBreak(),
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 105 testes bem-sucedidos, com 100% de cobertura "
-            "JaCoCo das 37 classes. A suite verifica a "
+            "A execução local com JUnit obteve 111 testes bem-sucedidos, com 100% de cobertura "
+            "JaCoCo das 40 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
-            "dos valores brutos, a escolha da banda de intensidade, o limite de tempo e "
-            "a retoma do melhor checkpoint. "
+            "dos valores brutos, a seleção do perfil de aumento, o relatório por perturbação "
+            "e a retoma do melhor checkpoint. "
             "Os testes de integração exercitam treino, gravação, carregamento "
             "e previsão nos dados fornecidos."
         ),
@@ -355,6 +432,14 @@ def generate() -> None:
         paragraph(
             "[4] Prechelt, L. (1998). Automatic early stopping using cross validation. "
             "<i>Neural Networks</i>, 11(4), 761–767. DOI 10.1016/S0893-6080(98)00010-0."
+        ),
+        paragraph(
+            "[5] Alpaydin, E. e Alimoglu, F. (1996). Pen-Based Recognition of Handwritten Digits. "
+            "UCI Machine Learning Repository. DOI 10.24432/C5MG6K."
+        ),
+        paragraph(
+            "[6] Prat, F. et al. (2008). UJI Pen Characters (Version 2). "
+            "UCI Machine Learning Repository. DOI 10.24432/C5FG8S."
         ),
         paragraph(
             "O projeto de partida regista o uso do Claude Code (Anthropic) no código, "
