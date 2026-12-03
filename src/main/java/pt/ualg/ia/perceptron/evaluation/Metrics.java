@@ -27,14 +27,14 @@ public final class Metrics {
    * @return mean squared error, or 0 for an empty dataset
    */
   public static double mse(double[] weights, Dataset dataset) {
-    double[][] x = dataset.inputs();
-    double[] t = dataset.targets();
+    double[] input = new double[dataset.inputSize()];
     double sum = 0;
-    for (int i = 0; i < x.length; i++) {
-      double e = Perceptron.sigmoid(Perceptron.dot(weights, x[i])) - t[i];
+    for (int i = 0; i < dataset.size(); i++) {
+      dataset.copyInput(i, input);
+      double e = Perceptron.sigmoid(Perceptron.dot(weights, input)) - dataset.target(i);
       sum += e * e;
     }
-    return x.length == 0 ? 0 : sum / x.length;
+    return dataset.size() == 0 ? 0 : sum / dataset.size();
   }
 
   /**
@@ -51,8 +51,10 @@ public final class Metrics {
     int tn = 0;
     int fp = 0;
     int fn = 0;
+    double[] input = new double[dataset.inputSize()];
     for (int i = 0; i < dataset.size(); i++) {
-      boolean predicted = perceptron.classify(dataset.input(i), threshold) == 1;
+      dataset.copyInput(i, input);
+      boolean predicted = perceptron.classify(input, threshold) == 1;
       boolean actual = dataset.target(i) > 0.5;
       if (predicted && actual) {
         tp++;

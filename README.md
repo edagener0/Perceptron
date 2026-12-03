@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/edagener0/Perceptron/actions/workflows/ci.yml/badge.svg)](https://github.com/edagener0/Perceptron/actions/workflows/ci.yml)
 
-Perceptrão com uma única unidade sigmoide (401 pesos) que distingue os dígitos manuscritos 3 e 8
-em imagens de 20×20 píxeis — Problema 4 de Inteligência Artificial 2026/27, grupo **PL1-G08**.
+Perceptrão com uma única unidade sigmoide e 219 pesos para distinguir os dígitos manuscritos 3 e 8
+em imagens de 20×20 píxeis. Problema 4 de Inteligência Artificial 2026/27, grupo **PL1-G08**.
 
 | Número | Nome |
 | ------ | ---- |
@@ -15,11 +15,10 @@ em imagens de 20×20 píxeis — Problema 4 de Inteligência Artificial 2026/27,
 
 - JDK 21 ou superior (`java`, `javac`, `javadoc`, `jar`)
 - GNU Make, `curl`, `unzip`, `tar`, `sha256sum`
-- Para o relatório: TeX Live com `latexmk`, `pgfplots` e `biblatex`; `drawio` para exportar o diagrama
+- Python 3 e ReportLab para gerar o PDF. O pacote ZIP usa a biblioteca padrão do Python.
 
-Não é usada nenhuma ferramenta de build: o `Makefile` compila com `javac` e descarrega as
-ferramentas de qualidade para `lib/`, verificando o SHA-256 de cada ficheiro
-(ver [config/dependencies.txt](config/dependencies.txt)).
+O `Makefile` compila com `javac` e descarrega as ferramentas de qualidade para `lib/`,
+verificando o SHA-256 de cada ficheiro. [Lista de dependências](config/dependencies.txt)
 
 ## Utilização
 
@@ -28,38 +27,52 @@ make help
 ```
 
 ```bash
-make train RUNS=32
+make train
 ```
 
 ```bash
 make predict EVAL=caminho/para/evalX.csv
 ```
 
-O último comando escreve `submission.csv` (`id,label`, 0 = dígito 3, 1 = dígito 8) a partir do
-modelo guardado em [models/model.properties](models/model.properties), sem voltar a treinar.
+O último comando escreve `submission.csv` com `id,label`, em que 0 representa o dígito 3 e 1
+representa o dígito 8. Usa o [modelo já treinado](models/model-shape.properties).
 
-Outros comandos úteis:
+A partir da raiz do ZIP de entrega extraído, também podes executar o JAR incluído.
+
+```powershell
+java -jar perceptron.jar predict --input evalX.csv --output submission.csv
+```
 
 | Comando | Descrição |
 | ------- | --------- |
 | `make evaluate` | Accuracy e MSE do modelo nas imagens originais e aumentadas |
-| `make experiment` | Compara pré-processamentos e funções de perda (resultados em `reports/`) |
-| `make figures` | Figuras de dígitos, augmentation, pré-processamento e pesos |
+| `make experiment` | Compara o modelo de píxeis com a versão de grelha fixa (resultados em `reports/`) |
+| `make figures` | Figuras de originais e variantes perturbadas |
 | `make verify` | Formatação, Checkstyle, PMD, SpotBugs, testes, cobertura 100% e Javadoc |
 | `make report` | Compila o relatório em `report/relatorio.pdf` |
 | `make zip` | Gera `PL1-G08-Problem4.zip` para entrega |
 
-## Abordagem
+## Modelo sem reposicionamento
 
-1. As imagens são limitadas a [0, 1] e filtradas (remoção de píxeis isolados) e normalizadas por *deskew*: os momentos de segunda ordem
-   estimam a inclinação do traço, que é removida, e o centro de massa é deslocado para o centro.
-2. Em cada época são geradas novas cópias aumentadas (rotação, escala, *shear*, translação,
-   distorção elástica, espessura do traço e ruído) de cada imagem de treino.
-3. O perceptrão é treinado por descida de gradiente em mini-lotes com *momentum*, regularização
-   L2 e entropia cruzada; a paragem antecipada usa o MSE de validação.
-4. O treino é repetido com 32 sementes e é guardado o perceptrão com menor MSE de validação.
+O pipeline `shape-grid` aplica um desfoque ligeiro e mede os contornos, as cavidades e a
+distribuição dos gradientes na grelha original. As faixas e células dos histogramas ocupam as
+mesmas coordenadas para todas as imagens. O perceptrão recebe 218 descritores e usa 219 pesos,
+incluindo o viés. O treino gera novas perturbações a cada época e seleciona os pesos pelo menor
+MSE de validação.
 
-Os detalhes, experiências e resultados estão no relatório.
+| Validação local | Píxeis sem alinhamento | Descritores de forma |
+| --- | ---: | ---: |
+| Imagens originais | 97,10% | 99,60% |
+| Perturbações leves | 94,53% | 99,23% |
+| Perturbações padrão | 88,72% | 98,59% |
+
+O [ensaio](reports/experiments/shape.csv) usa cinco divisões 80/20 estratificadas. As cópias
+perturbadas de validação vêm só dos 200 originais reservados em cada divisão. Os resultados
+medem a validação local com o gerador de perturbações do projeto.
+
+`make train` repete o treino com três sementes e escreve o histórico em
+[reports/shape-history.csv](reports/shape-history.csv). `make experiment` repete as divisões
+com sementes 70 a 74. `make report` gera o relatório atualizado a partir dos CSVs em `reports/`.
 
 ## Estrutura
 
@@ -68,7 +81,7 @@ src/main/java/pt/ualg/ia/perceptron/
   image/          constantes e operações elementares sobre imagens
   data/           Dataset, leitura/escrita CSV, figuras PNG
   augmentation/   transformações aleatórias para data augmentation
-  preprocessing/  deskew, centragem, normalização de escala, filtros
+  preprocessing/  extração de descritores em grelha fixa e filtros
   model/          Perceptron, Model e ficheiro do modelo
   training/       treino SGD, paragem antecipada, múltiplas sementes
   evaluation/     MSE e matriz de confusão

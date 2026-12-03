@@ -18,7 +18,7 @@ final class EvaluateCommand implements Command {
   private static final String USAGE =
       """
       evaluate   measure a saved model on labelled images, original and augmented
-        --model PATH             trained model (default models/model.properties)
+        --model PATH             trained model (default models/model-shape.properties)
         --data PATH              images (default data/dataset.csv)
         --labels PATH            labels (default data/labels.csv)
         --copies N               augmented copies per image (default 10)
@@ -42,7 +42,7 @@ final class EvaluateCommand implements Command {
 
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
-    Model model = ModelFile.load(args.path("model", "models/model.properties"));
+    Model model = ModelFile.load(args.path("model", ModelFile.DEFAULT_PATH));
     Dataset raw =
         CsvFiles.readDataset(
             args.path("data", "data/dataset.csv"), args.path("labels", "data/labels.csv"));

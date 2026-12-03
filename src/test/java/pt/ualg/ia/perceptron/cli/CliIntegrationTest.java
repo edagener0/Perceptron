@@ -10,16 +10,18 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** End-to-end run of the command-line workflow on the real dataset. */
 class CliIntegrationTest {
 
   @TempDir Path dir;
 
-  @Test
-  void trainsOnDatasetAndWritesValidSubmission() throws IOException {
+  @ParameterizedTest
+  @ValueSource(strings = {"despeckle,deskew", "shape-grid"})
+  void trainsOnDatasetAndWritesValidSubmission(String pipeline) throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     PrintStream stream = new PrintStream(out, true, StandardCharsets.UTF_8);
     Cli cli = new Cli(stream, stream);
@@ -36,6 +38,8 @@ class CliIntegrationTest {
             dir.resolve("runs.csv").toString(),
             "--runs",
             "2",
+            "--pipeline",
+            pipeline,
             "--max-epochs",
             "15",
             "--copies",
@@ -63,5 +67,19 @@ class CliIntegrationTest {
       errors += predicted == ("8".equals(labels.get(i).trim()) ? 1 : 0) ? 0 : 1;
     }
     assertTrue(errors < 50, "training-set errors: " + errors);
+
+    Path figures = dir.resolve("figures");
+    assertEquals(
+        Cli.OK,
+        cli.run(
+            "preview",
+            "--model",
+            model.toString(),
+            "--pipeline",
+            pipeline,
+            "--output-dir",
+            figures.toString()));
+    assertTrue(Files.isRegularFile(figures.resolve("preprocessed.png")));
+    assertEquals(!"shape-grid".equals(pipeline), Files.exists(figures.resolve("weights.png")));
   }
 }

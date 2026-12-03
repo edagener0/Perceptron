@@ -35,8 +35,8 @@ record TrainingOptions(
     long splitSeed,
     int monitorCopies) {
 
-  static final String DEFAULT_PIPELINE = "despeckle,deskew";
-  static final double DEFAULT_AUGMENTATION = 1.3;
+  static final String DEFAULT_PIPELINE = "shape-grid";
+  static final double DEFAULT_AUGMENTATION = 1.0;
   static final int DEFAULT_MONITOR_COPIES = 10;
 
   /** Usage text of the shared options. */
@@ -44,18 +44,18 @@ record TrainingOptions(
       """
         --data PATH              training images (default data/dataset.csv)
         --labels PATH            training labels (default data/labels.csv)
-        --pipeline STEPS         preprocessing: none or a list of median,despeckle,center,deskew,
-                                 normalize,blur (default despeckle,deskew)
+        --pipeline STEPS         none, shape-grid, or a list of median,despeckle,center,deskew,
+                                 normalize,blur (default shape-grid)
         --loss NAME              mse or cross-entropy (default cross-entropy)
-        --learning-rate X        step size (default 0.01)
+        --learning-rate X        step size (default 0.08)
         --momentum X             momentum in [0, 1) (default 0.9)
         --l2 X                   weight decay (default 1e-4)
         --batch-size N           examples per update (default 16)
-        --max-epochs N           maximum epochs (default 300)
-        --patience N             early stopping patience in epochs (default 30)
-        --copies N               augmented copies per image and epoch (default 8)
-        --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 1.3)
-        --augment-noise X        intensity of the noise (default 1.3)
+        --max-epochs N           maximum epochs (default 70)
+        --patience N             early stopping patience in epochs (default 15)
+        --copies N               augmented copies per image and epoch (default 2)
+        --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 1)
+        --augment-noise X        intensity of the noise (default 1)
         --train-fraction X       fraction used for training (default 0.8)
         --split-seed N           seed of the training/validation split (default 42)
         --monitor-copies N       augmented copies in the MSE monitoring sets (default 10)
@@ -68,7 +68,13 @@ record TrainingOptions(
    * @return options
    */
   static TrainingOptions from(Arguments args) {
-    TrainingConfig defaults = TrainingConfig.builder().build();
+    TrainingConfig defaults =
+        TrainingConfig.builder()
+            .learningRate(0.08)
+            .maxEpochs(70)
+            .patience(15)
+            .augmentedCopies(2)
+            .build();
     TrainingConfig config =
         TrainingConfig.builder()
             .loss(LossFunction.fromId(args.string("loss", defaults.loss().id())))

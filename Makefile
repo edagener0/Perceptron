@@ -10,6 +10,7 @@ JAVA ?= java
 JAVAC ?= javac
 JAVADOC ?= javadoc
 JAR ?= jar
+PYTHON ?= python3
 
 LIB := lib
 BUILD := build
@@ -17,7 +18,6 @@ MAIN_OUT := $(BUILD)/classes
 TEST_OUT := $(BUILD)/test-classes
 JACOCO_DIR := $(BUILD)/jacoco
 JACOCO_EXEC := $(JACOCO_DIR)/jacoco.exec
-DIST := $(BUILD)/dist
 APP_JAR := $(BUILD)/perceptron.jar
 
 JUNIT_JAR := $(LIB)/junit-platform-console-standalone-6.1.3.jar
@@ -35,10 +35,10 @@ ALL_SOURCES := $(MAIN_SOURCES) $(TEST_SOURCES)
 # google-java-format needs access to javac internals.
 GJF_EXPORTS := $(foreach p,api code file parser tree util,--add-exports=jdk.compiler/com.sun.tools.javac.$(p)=ALL-UNNAMED)
 
-MODEL := models/model.properties
+MODEL ?= models/model-shape.properties
 EVAL ?= evalX.csv
 SUBMISSION ?= submission.csv
-RUNS ?= 20
+RUNS ?= 3
 ARGS ?=
 
 GROUP := PL1-G08
@@ -57,7 +57,7 @@ DEPS_STAMP := $(LIB)/.stamp
 deps: $(DEPS_STAMP) ## Download and verify the build tools into lib/
 
 $(DEPS_STAMP): config/dependencies.txt scripts/fetch-deps.sh
-	scripts/fetch-deps.sh
+	bash scripts/fetch-deps.sh
 	@touch $@
 
 compile: $(MAIN_OUT)/.stamp ## Compile the application
@@ -111,7 +111,7 @@ coverage: test $(DEPS_STAMP) ## Coverage report and 100% check for every class
 	$(JAVA) -jar $(JACOCO_CLI) report $(JACOCO_EXEC) --classfiles $(MAIN_OUT) \
 	  --sourcefiles src/main/java --html $(JACOCO_DIR)/html --xml $(JACOCO_DIR)/jacoco.xml \
 	  --csv $(JACOCO_DIR)/jacoco.csv --name "Perceptron 3 or 8"
-	scripts/check-coverage.sh $(JACOCO_DIR)/jacoco.csv
+	bash scripts/check-coverage.sh $(JACOCO_DIR)/jacoco.csv
 
 javadoc: ## Generate the Javadoc (fails on any warning)
 	@rm -rf $(BUILD)/javadoc
@@ -130,16 +130,16 @@ train: compile ## Train the model (RUNS seeds) and save it to models/
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main train --runs $(RUNS) --model $(MODEL) $(ARGS)
 
 predict: compile ## Write the Kaggle submission: make predict EVAL=path/evalX.csv
-	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main predict --model $(MODEL) \
-	  --input $(EVAL) --output $(SUBMISSION)
+	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main predict --model "$(MODEL)" \
+	  --input "$(EVAL)" --output "$(SUBMISSION)"
 
 evaluate: compile ## Accuracy of the saved model on the labelled data
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main evaluate --model $(MODEL) $(ARGS)
 
 experiment: compile ## Reproduce the experiments of the report (results in reports/experiments)
-	scripts/run-experiments.sh
+	bash scripts/run-experiments.sh
 
-figures: compile ## Figures of digits, augmentation, preprocessing and weights
+figures: compile ## Preview the images and their augmented variants
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main preview --model $(MODEL)
 
 preview: figures
@@ -147,21 +147,14 @@ preview: figures
 diagram: ## Export the draw.io class diagram to PDF
 	drawio --export --format pdf --crop --output docs/class-diagram.pdf docs/class-diagram.drawio
 
-report: ## Build the report PDF (LaTeX)
-	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error relatorio.tex
+report: ## Build the report PDF
+	$(PYTHON) report/generate_report.py
 
-zip: report javadoc ## Build the submission zip (report, code, tests, javadoc, model)
-	@rm -rf $(DIST) && mkdir -p $(DIST)/$(GROUP)
-	cp report/relatorio.pdf $(DIST)/$(GROUP)/
-	git archive --format=tar HEAD -- src config scripts models reports report docs data \
-	  Makefile README.md .github .editorconfig .gitignore | tar -x -C $(DIST)/$(GROUP)
-	cp -r $(BUILD)/javadoc $(DIST)/$(GROUP)/javadoc
-	cd $(DIST) && rm -f ../../$(ZIP_NAME) && zip -qr ../../$(ZIP_NAME) $(GROUP)
-	@echo "Created $(ZIP_NAME)"
+zip: report javadoc jar ## Build the submission zip (report, code, tests, javadoc, model)
+	$(PYTHON) scripts/package_submission.py --javadoc $(BUILD)/javadoc --jar $(APP_JAR)
 
 clean: ## Remove build outputs
 	rm -rf $(BUILD) $(ZIP_NAME)
-	cd report && latexmk -C relatorio.tex >/dev/null 2>&1 || true
 
 distclean: clean ## Remove build outputs and downloaded tools
 	rm -rf $(LIB)

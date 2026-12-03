@@ -24,10 +24,10 @@ final class TrainCommand implements Command {
   private static final String USAGE =
       """
       train      train perceptrons with several seeds and keep the lowest validation MSE
-        --model PATH             output model (default models/model.properties)
-        --history PATH           MSE per epoch of the best run (default reports/history.csv)
-        --runs-report PATH       summary of every run (default reports/runs.csv)
-        --runs N                 number of seeds (default 20)
+        --model PATH             output model (default models/model-shape.properties)
+        --history PATH           MSE per epoch of the best run (default reports/shape-history.csv)
+        --runs-report PATH       summary of every run (default reports/shape-runs.csv)
+        --runs N                 number of seeds (default 3)
         --seed N                 first seed (default 1)
       """
           + TrainingOptions.USAGE;
@@ -49,10 +49,10 @@ final class TrainCommand implements Command {
 
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
-    Path modelPath = args.path("model", "models/model.properties");
-    Path historyPath = args.path("history", "reports/history.csv");
-    final Path runsPath = args.path("runs-report", "reports/runs.csv");
-    int runs = args.integer("runs", 20);
+    Path modelPath = args.path("model", ModelFile.DEFAULT_PATH);
+    Path historyPath = args.path("history", "reports/shape-history.csv");
+    final Path runsPath = args.path("runs-report", "reports/shape-runs.csv");
+    int runs = args.integer("runs", 3);
     long seed = args.integer("seed", 1);
     TrainingOptions options = TrainingOptions.from(args);
     args.rejectUnused();

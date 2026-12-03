@@ -106,8 +106,9 @@ public final class Transforms {
    */
   public static double[] elasticDistortion(double[] image, double alpha, double sigma, Random rng) {
     Images.check(image);
-    double[] fx = randomField(sigma, rng);
-    double[] fy = randomField(sigma, rng);
+    double[] kernel = gaussianKernel(sigma);
+    double[] fx = randomField(kernel, rng);
+    double[] fy = randomField(kernel, rng);
     double[] out = new double[Images.SIZE];
     for (int r = 0; r < Images.SIDE; r++) {
       for (int c = 0; c < Images.SIDE; c++) {
@@ -185,6 +186,10 @@ public final class Transforms {
    */
   public static double[] gaussianBlur(double[] image, double sigma) {
     Images.check(image);
+    return gaussianBlur(image, gaussianKernel(sigma));
+  }
+
+  private static double[] gaussianKernel(double sigma) {
     int radius = Math.max(1, (int) Math.ceil(3 * sigma));
     double[] kernel = new double[2 * radius + 1];
     double sum = 0;
@@ -195,24 +200,31 @@ public final class Transforms {
     for (int i = 0; i < kernel.length; i++) {
       kernel[i] /= sum;
     }
+    return kernel;
+  }
+
+  private static double[] gaussianBlur(double[] image, double[] kernel) {
+    int radius = kernel.length / 2;
     double[] tmp = new double[Images.SIZE];
     double[] out = new double[Images.SIZE];
     for (int r = 0; r < Images.SIDE; r++) {
+      int row = r * Images.SIDE;
       for (int c = 0; c < Images.SIDE; c++) {
         double s = 0;
         for (int i = -radius; i <= radius; i++) {
-          s += kernel[i + radius] * image[r * Images.SIDE + clampIndex(c + i)];
+          s += kernel[i + radius] * image[row + clampIndex(c + i)];
         }
-        tmp[r * Images.SIDE + c] = s;
+        tmp[row + c] = s;
       }
     }
     for (int r = 0; r < Images.SIDE; r++) {
-      for (int c = 0; c < Images.SIDE; c++) {
-        double s = 0;
-        for (int i = -radius; i <= radius; i++) {
-          s += kernel[i + radius] * tmp[clampIndex(r + i) * Images.SIDE + c];
+      int row = r * Images.SIDE;
+      for (int i = -radius; i <= radius; i++) {
+        int source = clampIndex(r + i) * Images.SIDE;
+        double weight = kernel[i + radius];
+        for (int c = 0; c < Images.SIDE; c++) {
+          out[row + c] += weight * tmp[source + c];
         }
-        out[r * Images.SIDE + c] = s;
       }
     }
     return out;
@@ -223,12 +235,12 @@ public final class Transforms {
   }
 
   /** Smooth random field with values in [-1, 1]: uniform noise, Gaussian blur, rescaling. */
-  private static double[] randomField(double sigma, Random rng) {
+  private static double[] randomField(double[] kernel, Random rng) {
     double[] f = new double[Images.SIZE];
     for (int k = 0; k < Images.SIZE; k++) {
       f[k] = 2 * rng.nextDouble() - 1;
     }
-    f = gaussianBlur(f, sigma);
+    f = gaussianBlur(f, kernel);
     double max = 1e-12;
     for (double v : f) {
       max = Math.max(max, Math.abs(v));

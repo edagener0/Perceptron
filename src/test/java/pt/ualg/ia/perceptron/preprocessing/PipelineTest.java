@@ -2,13 +2,16 @@ package pt.ualg.ia.perceptron.preprocessing;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pt.ualg.ia.perceptron.TestData;
+import pt.ualg.ia.perceptron.augmentation.Transforms;
 import pt.ualg.ia.perceptron.data.Dataset;
 
 class PipelineTest {
@@ -58,5 +61,24 @@ class PipelineTest {
     Dataset out = p.apply(d);
     assertArrayEquals(rows[3], out.input(3));
     assertArrayEquals(d.targets(), out.targets());
+  }
+
+  @Test
+  void shapeGridUsesFixedCoordinatesAndRejectsAlignmentSteps() {
+    Pipeline shape = Pipeline.parse("shape-grid");
+    assertTrue(shape.shape());
+    assertEquals("shape-grid", shape.toString());
+    assertEquals(shape, Pipeline.parse(shape.toString()));
+    assertThrows(IllegalArgumentException.class, () -> Pipeline.parse("deskew,shape-grid"));
+    assertThrows(IllegalArgumentException.class, () -> Pipeline.parse("shape-grid,deskew"));
+    assertThrows(
+        IllegalArgumentException.class, () -> new Pipeline(List.of(PreprocessingStep.CENTER), true));
+
+    double[] image = TestData.rectangle(5, 6, 9, 10);
+    assertArrayEquals(image, shape.applyImage(image));
+    double[] features = shape.apply(image);
+    assertEquals(218, features.length);
+    assertTrue(Arrays.stream(features).allMatch(value -> value >= 0 && value <= 1));
+    assertFalse(Arrays.equals(features, shape.apply(Transforms.translate(image, -2, 1))));
   }
 }

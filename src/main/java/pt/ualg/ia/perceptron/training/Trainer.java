@@ -101,20 +101,20 @@ public final class Trainer {
   }
 
   private void runEpoch(double[] w, double[] velocity, Dataset epochData, Random rng) {
-    double[][] x = epochData.inputs();
-    double[] t = epochData.targets();
-    int[] order = Shuffling.permutation(x.length, rng);
+    int[] order = Shuffling.permutation(epochData.size(), rng);
+    double[] input = new double[epochData.inputSize()];
     double[] gradient = new double[w.length];
     for (int start = 0; start < order.length; start += config.batchSize()) {
       int end = Math.min(order.length, start + config.batchSize());
       Arrays.fill(gradient, 0.0);
       for (int b = start; b < end; b++) {
-        double[] xi = x[order[b]];
-        double y = Perceptron.sigmoid(Perceptron.dot(w, xi));
-        double signal = config.loss().signal(y, t[order[b]]);
+        int example = order[b];
+        epochData.copyInput(example, input);
+        double y = Perceptron.sigmoid(Perceptron.dot(w, input));
+        double signal = config.loss().signal(y, epochData.target(example));
         gradient[0] += signal;
-        for (int j = 0; j < xi.length; j++) {
-          gradient[j + 1] += signal * xi[j];
+        for (int j = 0; j < input.length; j++) {
+          gradient[j + 1] += signal * input[j];
         }
       }
       int size = end - start;

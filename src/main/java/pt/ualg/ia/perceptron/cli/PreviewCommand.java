@@ -8,6 +8,7 @@ import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.data.ImageGridWriter;
+import pt.ualg.ia.perceptron.image.Images;
 import pt.ualg.ia.perceptron.model.ModelFile;
 import pt.ualg.ia.perceptron.model.Perceptron;
 import pt.ualg.ia.perceptron.preprocessing.Pipeline;
@@ -20,8 +21,8 @@ final class PreviewCommand implements Command {
       preview    write PNG figures of the digits, their augmentation and preprocessing
         --data PATH              images (default data/dataset.csv)
         --labels PATH            labels (default data/labels.csv)
-        --pipeline STEPS         preprocessing to illustrate (default deskew)
-        --model PATH             model whose weights are drawn (default models/model.properties)
+        --pipeline STEPS         preprocessing to illustrate (default shape-grid)
+        --model PATH             model whose weights are drawn (default models/model-shape.properties)
         --output-dir PATH        destination folder (default reports/figures)
         --seed N                 augmentation seed (default 7)
       """;
@@ -51,7 +52,7 @@ final class PreviewCommand implements Command {
             args.path("data", "data/dataset.csv"), args.path("labels", "data/labels.csv"));
     final Pipeline pipeline =
         Pipeline.parse(args.string("pipeline", TrainingOptions.DEFAULT_PIPELINE));
-    final Path model = args.path("model", "models/model.properties");
+    final Path model = args.path("model", ModelFile.DEFAULT_PATH);
     Path dir = args.path("output-dir", "reports/figures");
     Random rng = new Random(args.integer("seed", 7));
     args.rejectUnused();
@@ -63,10 +64,17 @@ final class PreviewCommand implements Command {
     }
     ImageGridWriter.writePng(dir.resolve("original.png"), sample, COLUMNS, ZOOM);
     ImageGridWriter.writePng(dir.resolve("augmented.png"), augmented, COLUMNS, ZOOM);
+    double[][] preprocessed = new double[augmented.length][];
+    for (int i = 0; i < augmented.length; i++) {
+      preprocessed[i] = pipeline.applyImage(augmented[i]);
+    }
     ImageGridWriter.writePng(
-        dir.resolve("preprocessed.png"), pipeline.apply(augmented), COLUMNS, ZOOM);
+        dir.resolve("preprocessed.png"), preprocessed, COLUMNS, ZOOM);
     if (model.toFile().isFile()) {
-      writeWeights(dir.resolve("weights.png"), ModelFile.load(model).perceptron());
+      Perceptron perceptron = ModelFile.load(model).perceptron();
+      if (perceptron.inputSize() == Images.SIZE) {
+        writeWeights(dir.resolve("weights.png"), perceptron);
+      }
     }
     out.println("figures saved to " + dir);
   }

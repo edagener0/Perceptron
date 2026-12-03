@@ -69,6 +69,15 @@ public record Dataset(double[][] inputs, double[] targets) {
   }
 
   /**
+   * Returns the number of input values per example, or zero for an empty dataset.
+   *
+   * @return input vector length
+   */
+  public int inputSize() {
+    return inputs.length == 0 ? 0 : inputs[0].length;
+  }
+
+  /**
    * Returns a copy of one input vector.
    *
    * @param index example index
@@ -76,6 +85,17 @@ public record Dataset(double[][] inputs, double[] targets) {
    */
   public double[] input(int index) {
     return inputs[index].clone();
+  }
+
+  /**
+   * Copies one input vector into a caller-owned buffer.
+   *
+   * @param index example index
+   * @param destination buffer of at least {@link #inputSize()} values
+   */
+  public void copyInput(int index, double[] destination) {
+    double[] input = inputs[index];
+    System.arraycopy(input, 0, destination, 0, input.length);
   }
 
   /**

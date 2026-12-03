@@ -13,7 +13,7 @@ final class PredictCommand implements Command {
   private static final String USAGE =
       """
       predict    classify evalX.csv and write the Kaggle submission (id,label)
-        --model PATH             trained model (default models/model.properties)
+        --model PATH             trained model (default models/model-shape.properties)
         --input PATH             images to classify (default evalX.csv)
         --output PATH            submission file (default submission.csv)
       """;
@@ -35,7 +35,7 @@ final class PredictCommand implements Command {
 
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
-    Path modelPath = args.path("model", "models/model.properties");
+    Path modelPath = args.path("model", ModelFile.DEFAULT_PATH);
     Path input = args.path("input", "evalX.csv");
     Path output = args.path("output", "submission.csv");
     args.rejectUnused();

@@ -35,9 +35,9 @@ final class ExperimentCommand implements Command {
   private static final String USAGE =
       """
       experiment compare pipelines and losses over several random splits
-        --pipelines LIST         pipelines separated by ';' (default none;center;deskew)
-        --losses LIST            losses separated by ';' (default mse;cross-entropy)
-        --splits N               random splits per combination (default 4)
+        --pipelines LIST         pipelines separated by ';' (default none;shape-grid)
+        --losses LIST            losses separated by ';' (default cross-entropy)
+        --splits N               random splits per combination (default 5)
         --output PATH            results table (default reports/experiments.csv)
       """
           + TrainingOptions.USAGE;
@@ -59,9 +59,9 @@ final class ExperimentCommand implements Command {
 
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
-    final String[] pipelines = args.string("pipelines", "none;center;deskew").split(";");
-    final String[] losses = args.string("losses", "mse;cross-entropy").split(";");
-    int splits = args.integer("splits", 4);
+    final String[] pipelines = args.string("pipelines", "none;shape-grid").split(";");
+    final String[] losses = args.string("losses", "cross-entropy").split(";");
+    int splits = args.integer("splits", 5);
     Path output = args.path("output", "reports/experiments.csv");
     TrainingOptions base = TrainingOptions.from(args);
     args.rejectUnused();
