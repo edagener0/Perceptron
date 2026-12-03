@@ -1,0 +1,5 @@
+profile,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch
+baseline,cross-entropy,0.10272,0.8647,0.9620,0.9382,12.0
+standard,cross-entropy,0.08375,0.8919,0.9730,0.9433,28.6
+selected,cross-entropy,0.08525,0.8888,0.9710,0.9482,39.4
+extended,cross-entropy,0.08496,0.8898,0.9720,0.9493,58.4

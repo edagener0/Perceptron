@@ -1,5 +1,0 @@
-l2,pipeline,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch
-0,despeckle+deskew,cross-entropy,0.02730,0.9676,0.9838,0.9784,42.3
-0.0001,despeckle+deskew,cross-entropy,0.02735,0.9676,0.9838,0.9782,52.8
-0.001,despeckle+deskew,cross-entropy,0.02865,0.9663,0.9825,0.9759,24.3
-0.01,despeckle+deskew,cross-entropy,0.03823,0.9619,0.9763,0.9719,25.3

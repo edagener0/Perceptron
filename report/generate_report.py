@@ -93,7 +93,7 @@ def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
     chart = Drawing(WIDTH, 258)
     left, right, bottom, top = 43, WIDTH - 14, 43, 220
     last_epoch = int(history[-1]["epoch"])
-    low, high = log10(0.005), log10(0.30)
+    low, high = log10(0.05), log10(0.30)
 
     def x_pos(epoch: int) -> float:
         return left + epoch / last_epoch * (right - left)
@@ -101,11 +101,11 @@ def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
     def y_pos(mse: float) -> float:
         return bottom + (log10(mse) - low) / (high - low) * (top - bottom)
 
-    for level in (0.005, 0.01, 0.02, 0.05, 0.1, 0.25):
+    for level in (0.05, 0.075, 0.10, 0.15, 0.20, 0.25):
         y = y_pos(level)
         chart.add(Line(left, y, right, y, strokeColor=RULE, strokeWidth=0.6))
         chart.add(String(
-            left - 6, y - 3, decimal(level, 3 if level < 0.01 else 2),
+            left - 6, y - 3, decimal(level, 3 if level == 0.075 else 2),
             textAnchor="end", fontName="Helvetica", fontSize=8, fillColor=MUTED,
         ))
     for epoch in range(0, last_epoch + 1, 10):
@@ -148,16 +148,25 @@ def footer(canvas, document) -> None:
 
 
 def generate() -> None:
-    history = rows("reports/shape-history.csv")
-    runs = rows("reports/shape-runs.csv")
-    comparison = rows("reports/experiments/shape.csv")
+    history = rows("reports/raw-history.csv")
+    runs = rows("reports/raw-runs.csv")
+    comparison = rows("reports/experiments/raw.csv")
+    model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
+    metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
+    selected = next(row for row in comparison if row["profile"] == "selected")
+    extended = next(row for row in comparison if row["profile"] == "extended")
     best = min(runs, key=lambda row: float(row["validation_mse"]))
     best_epoch = int(best["best_epoch"])
-    result_table = [["Entradas", "Originais", "Pert. leves", "Pert. padrão", "MSE padrão"]]
-    names = {"none": "Píxeis", "shape-grid": "Grelha fixa"}
+    result_table = [["Treino", "Originais", "Pert. leves", "Pert. padrão", "MSE padrão"]]
+    names = {
+        "baseline": "Sem aumento",
+        "standard": "Aumento padrão",
+        "selected": "Selecionado",
+        "extended": "Prolongado",
+    }
     for row in comparison:
         result_table.append([
-            names[row["pipeline"]], percent(row["original_accuracy"]),
+            names[row["profile"]], percent(row["original_accuracy"]),
             percent(row["mild_accuracy"]), percent(row["augmented_accuracy"]),
             decimal(row["validation_mse"], 5),
         ])
@@ -182,24 +191,25 @@ def generate() -> None:
         paragraph("Resumo", "subhead"),
         paragraph(
             "Implementámos em Java um perceptrão com uma unidade sigmoide para reconhecer os "
-            "dígitos manuscritos 3 e 8. O classificador usa 219 pesos, incluindo o viés. "
-            "Os descritores são medidos na grelha original, com coordenadas fixas. Em cinco "
-            "divisões 80/20, a exatidão média foi de 99,23% com perturbações leves e de 98,59% "
-            "com perturbações padrão do gerador local."
+            "dígitos manuscritos 3 e 8. O classificador usa os 400 píxeis brutos e 401 pesos "
+            "incluindo o viés. Em cinco divisões 80/20, a exatidão média foi de "
+            f"{percent(selected['mild_accuracy'])} com perturbações leves e de "
+            f"{percent(selected['augmented_accuracy'])} com perturbações padrão do gerador local."
         ),
         paragraph("Problema e dados", "subhead"),
         paragraph(
             "O conjunto fornecido contém 1 000 imagens em tons de cinzento, 500 por classe. "
             "Cada linha de <font name='Courier'>dataset.csv</font> contém os 400 valores de "
-            "uma imagem de 20 × 20 píxeis. Os valores são limitados ao intervalo [0, 1]. "
+            "uma imagem de 20 × 20 píxeis. A leitura valida a dimensão e os valores finitos "
+            "e preserva todos os valores e a ordem original. "
             "A etiqueta de <font name='Courier'>labels.csv</font> é codificada como 0 para o "
             "dígito 3 e 1 para o dígito 8. Os dados são uma versão simplificada do MNIST [1, 2]."
         ),
         paragraph("Unidade de decisão", "subhead"),
         paragraph(
-            "A entrada constante é x<sub>0</sub> = 1. Para as 218 entradas restantes, a soma "
+            "A entrada constante é x<sub>0</sub> = 1. Para os 400 píxeis restantes, a soma "
             "ponderada é z = w<sub>0</sub> + w<sub>1</sub>x<sub>1</sub> + … + "
-            "w<sub>218</sub>x<sub>218</sub>. A saída g(z) = 1/(1 + exp(-z)) é calculada "
+            "w<sub>400</sub>x<sub>400</sub>. A saída g(z) = 1/(1 + exp(-z)) é calculada "
             "com dois ramos numericamente estáveis. A regra devolve 1 quando g(z) &gt; 0,5 "
             "e 0 nos restantes casos."
         ),
@@ -213,52 +223,46 @@ def generate() -> None:
         PageBreak(),
         paragraph("Algoritmo e opções de design", "heading"),
         paragraph(
-            "O modo <font name='Courier'>shape-grid</font> aplica um desfoque gaussiano "
-            "ligeiro (desvio padrão de 0,6 píxeis) na grelha de 20 × 20 e calcula três "
-            "grupos de descritores. "
-            "As células são fixas para todas as imagens. Os dados de previsão conservam a "
-            "posição, orientação e escala recebidas."
-        ),
-        table([
-            ["Grupo", "Entradas", "Medidas"],
-            ["Contorno e cavidades", "66", "22 medidas em cada um de três limiares"],
-            ["Gradientes globais", "8", "Histograma de orientações na imagem"],
-            ["Gradientes e intensidade", "144", "16 células fixas, com 9 medidas cada"],
-        ], [160, 66, 253]),
-        Spacer(1, 8),
-        paragraph(
-            "Os limiares 0,25, 0,45 e 0,65 separam o traço do fundo para medir o contorno "
-            "em três faixas horizontais fixas. O preenchimento do fundo por vizinhança "
-            "de quatro píxeis identifica cavidades. A segunda contagem mede cavidades "
-            "após ligar pequenas falhas no traço. A contribuição de cada gradiente às "
-            "células vizinhas é determinada pela coordenada original do píxel."
+            "O perceptrão recebe diretamente os 400 valores de cada imagem. A previsão usa "
+            "uma soma ponderada de custo linear no número de píxeis seguida da sigmoide. "
+            "As únicas transformações de imagem do projeto geram variantes sintéticas para "
+            "treino e para medir a robustez em validação."
         ),
         paragraph("Treino e seleção", "subhead"),
         paragraph(
             "A divisão estratificada reserva 200 imagens para validação e 800 para treino, "
-            "com a semente 42. A cada época, o gerador cria duas variantes por imagem "
+            "com a semente 42. A cada época, o gerador cria quatro variantes por imagem "
             "de treino. As perturbações incluem alterações de geometria, espessura e ruído, "
-            "bem como distorção elástica [3]. Cada época percorre 2 400 exemplos. "
+            "bem como distorção elástica [3]. Cada época percorre 4 000 exemplos. "
             "Os conjuntos fixos de monitorização contêm os originais das respetivas "
             "divisões e dez variantes por imagem."
         ),
         table([
             ["Hiperparâmetro", "Valor"],
             ["Perda de treino e critério de seleção", "Entropia cruzada e MSE de validação"],
-            ["Taxa de aprendizagem e mini-lote", "0,08 e 16 exemplos"],
-            ["Momentum e regularização L2", "0,9 e 0,0001"],
+            ["Taxa de aprendizagem e mini-lote", "0,006 e 16 exemplos"],
+            ["Momentum e regularização L2", "0,9 e 0,0003"],
+            ["Retenção na média dos pesos", "0,99 por mini-lote"],
             ["Intervalo inicial dos pesos", "[-0,01, 0,01], distribuição uniforme"],
             ["Limite e paciência", "70 épocas e 15 épocas"],
             ["Melhoria mínima contabilizada", "0,000001 no MSE"],
-            ["Intensidade de geometria e ruído", "1,0 para ambos"],
+            ["Intensidade de geometria e ruído", "0,82 e 0,75"],
             ["Sementes de treino", "1, 2 e 3"],
         ], [253, 226]),
         Spacer(1, 8),
         paragraph(
-            "A paragem antecipada acompanha o MSE de validação [4]. São guardados os pesos "
-            "da melhor época e, entre as três execuções, é selecionado o menor MSE. "
-            "A redução de cópias de matrizes usa buffers reutilizáveis. A distorção elástica "
-            "partilha o núcleo gaussiano entre os dois campos de deslocamento."
+            "Após cada mini-lote, a média móvel retém 99% da média anterior e incorpora 1% "
+            "dos pesos atuais. As métricas por época usam essa média. A paragem antecipada "
+            "acompanha o MSE de validação [4]. As três execuções partilham a mesma validação "
+            "e o modelo guardado corresponde ao menor MSE. Os buffers de entrada e gradiente "
+            "são reutilizados durante o treino."
+        ),
+        paragraph("Pesquisa prolongada", "subhead"),
+        paragraph(
+            "A pesquisa alterna a configuração selecionada, uma taxa de aprendizagem menor "
+            "e um treino com aumento padrão e maior L2. Cada tentativa pode parar entre épocas. "
+            "Quando melhora o MSE na validação fixa, a aplicação substitui atomicamente "
+            "um ficheiro que contém os pesos e as percentagens desses mesmos pesos."
         ),
         PageBreak(),
         paragraph("Resultados e discussão", "heading"),
@@ -285,20 +289,23 @@ def generate() -> None:
             "caption",
         ),
         paragraph(
-            "O modelo guardado acertou 200 de 200 originais reservados e 2 175 de 2 200 imagens "
-            "no conjunto padrão. Dos 25 erros nesse conjunto, 9 foram 3 classificados como 8 "
-            "e 16 foram 8 classificados como 3. O ensaio de esforço a 2× obteve 5 495 acertos "
-            "em 6 000 variantes dos mesmos 200 originais, usando três sementes de perturbação."
+            "Na divisão de seleção do modelo guardado, a exatidão foi "
+            f"{decimal(metrics['validation.original_percent'], 2)}% nos originais, "
+            f"{decimal(metrics['validation.mild_percent'], 2)}% sob perturbações leves e "
+            f"{decimal(metrics['validation.standard_percent'], 2)}% sob perturbações padrão. "
+            "O ensaio prolongado elevou o limite de 70 para 180 épocas e a paciência de 15 "
+            f"para 45, com {percent(extended['mild_accuracy'])} no cenário leve."
         ),
         PageBreak(),
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 109 testes bem-sucedidos. A suite verifica a "
+            "A execução local com JUnit obteve 103 testes bem-sucedidos, com 100% de cobertura "
+            "JaCoCo das 36 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
-            "perturbações e a seleção dos pesos. O teste de grelha fixa verifica que um "
-            "deslocamento altera os descritores e que o modo rejeita a composição com "
-            "alinhamento. Os testes de integração exercitam treino, gravação, carregamento "
+            "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
+            "dos valores brutos, o limite de tempo e a retoma do melhor checkpoint. "
+            "Os testes de integração exercitam treino, gravação, carregamento "
             "e previsão nos dados fornecidos."
         ),
         paragraph("Código, Javadoc e reprodução", "subhead"),
@@ -313,12 +320,18 @@ def generate() -> None:
         paragraph(
             "<font name='Courier'>java -jar perceptron.jar predict --input evalX.csv</font>"
         ),
+        paragraph(
+            "Em Docker, <font name='Courier'>make docker-train</font> inicia a pesquisa, "
+            "<font name='Courier'>make docker-status</font> mostra os resultados e "
+            "<font name='Courier'>make docker-export</font> copia o ficheiro utilizável "
+            "pelo comando de previsão. O volume mantém o melhor checkpoint entre execuções."
+        ),
         paragraph("Conclusões", "subhead"),
         paragraph(
-            "Em validação local, medir a forma diretamente na grelha aumentou a exatidão "
-            "sob perturbações padrão de 88,72% para 98,59% face à referência de píxeis. "
-            "A degradação no ensaio a 2× indica sensibilidade a deformações fortes. "
-            "A generalização ao ficheiro oficial será medida no Kaggle."
+            "O aumento de dados melhorou a robustez local. Um único perceptrão sobre píxeis "
+            "define uma fronteira linear, mesmo após muitas épocas. O ensaio prolongado "
+            "permite avaliar o benefício de mais treino. A exatidão oficial será medida no "
+            "Kaggle e depende da distribuição de ruído e deformações do ficheiro de avaliação."
         ),
         paragraph("Referências bibliográficas e ferramentas de IA", "subhead"),
         paragraph(
@@ -342,8 +355,8 @@ def generate() -> None:
         paragraph(
             "O projeto de partida regista o uso do Claude Code (Anthropic) no código, "
             "nos testes, nos ensaios e no relatório. A revisão usou o Codex (OpenAI) "
-            "para implementar o modo de grelha fixa, repetir a validação, corrigir os "
-            "comandos e preparar esta edição do relatório."
+            "para remover o pré-processamento, testar configurações com píxeis brutos, "
+            "implementar a exportação de checkpoints e preparar esta edição do relatório."
         ),
     ]
     document = SimpleDocTemplate(
