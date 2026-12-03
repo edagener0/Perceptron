@@ -153,7 +153,7 @@ def generate() -> None:
     comparison = rows("reports/experiments/raw.csv")
     model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
     metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
-    selected = next(row for row in comparison if row["profile"] == "selected")
+    selected = next(row for row in comparison if row["profile"] == "mixed")
     extended = next(row for row in comparison if row["profile"] == "extended")
     best = min(runs, key=lambda row: float(row["validation_mse"]))
     best_epoch = int(best["best_epoch"])
@@ -161,8 +161,9 @@ def generate() -> None:
     names = {
         "baseline": "Sem aumento",
         "standard": "Aumento padrão",
-        "selected": "Selecionado",
-        "extended": "Prolongado",
+        "selected": "Fixo anterior",
+        "extended": "Fixo prolongado",
+        "mixed": "Mistura",
     }
     for row in comparison:
         result_table.append([
@@ -247,6 +248,7 @@ def generate() -> None:
             ["Limite e paciência", "70 épocas e 15 épocas"],
             ["Melhoria mínima contabilizada", "0,000001 no MSE"],
             ["Intensidade de geometria e ruído", "0,82 e 0,75"],
+            ["Perfil de aumento", "25% leve, 40% configurado, 35% padrão"],
             ["Sementes de treino", "1, 2 e 3"],
         ], [253, 226]),
         Spacer(1, 8),
@@ -293,18 +295,19 @@ def generate() -> None:
             f"{decimal(metrics['validation.original_percent'], 2)}% nos originais, "
             f"{decimal(metrics['validation.mild_percent'], 2)}% sob perturbações leves e "
             f"{decimal(metrics['validation.standard_percent'], 2)}% sob perturbações padrão. "
-            "O ensaio prolongado elevou o limite de 70 para 180 épocas e a paciência de 15 "
-            f"para 45, com {percent(extended['mild_accuracy'])} no cenário leve."
+            "Prolongar o perfil fixo de 70 para 180 épocas deu "
+            f"{percent(extended['mild_accuracy'])} no cenário leve."
         ),
         PageBreak(),
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 103 testes bem-sucedidos, com 100% de cobertura "
-            "JaCoCo das 36 classes. A suite verifica a "
+            "A execução local com JUnit obteve 105 testes bem-sucedidos, com 100% de cobertura "
+            "JaCoCo das 37 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
-            "dos valores brutos, o limite de tempo e a retoma do melhor checkpoint. "
+            "dos valores brutos, a escolha da banda de intensidade, o limite de tempo e "
+            "a retoma do melhor checkpoint. "
             "Os testes de integração exercitam treino, gravação, carregamento "
             "e previsão nos dados fornecidos."
         ),
@@ -328,10 +331,11 @@ def generate() -> None:
         ),
         paragraph("Conclusões", "subhead"),
         paragraph(
-            "O aumento de dados melhorou a robustez local. Um único perceptrão sobre píxeis "
-            "define uma fronteira linear, mesmo após muitas épocas. O ensaio prolongado "
-            "permite avaliar o benefício de mais treino. A exatidão oficial será medida no "
-            "Kaggle e depende da distribuição de ruído e deformações do ficheiro de avaliação."
+            "O aumento de dados melhorou a robustez local. A mistura deu um ganho pequeno "
+            "face à intensidade fixa anterior. Uma experiência de diagnóstico com um "
+            "classificador RBF sobre os mesmos píxeis e divisões atingiu 98,48% no cenário "
+            "leve e 97,35% no padrão. Este resultado ajuda a medir o efeito da fronteira "
+            "linear imposta pelo perceptrão. A exatidão oficial será medida no Kaggle."
         ),
         paragraph("Referências bibliográficas e ferramentas de IA", "subhead"),
         paragraph(

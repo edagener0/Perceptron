@@ -19,11 +19,12 @@ experiment() {
 
 {
   printf 'profile,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch\n'
-  experiment baseline --copies 0 --learning-rate 0.02 --l2 0.001 --averaging 0 \
+  experiment baseline --augment-profile fixed --copies 0 --learning-rate 0.02 --l2 0.001 --averaging 0 \
     --max-epochs 55 --patience 14
-  experiment standard --copies 4 --learning-rate 0.01 --l2 0.001 --averaging 0 \
+  experiment standard --augment-profile fixed --copies 4 --learning-rate 0.01 --l2 0.001 --averaging 0 \
     --augment-geometry 1 --augment-noise 1 --max-epochs 55 --patience 14
-  experiment selected
-  experiment extended --max-epochs 180 --patience 45
+  experiment selected --augment-profile fixed
+  experiment extended --augment-profile fixed --max-epochs 180 --patience 45
+  experiment mixed
 } > "$work/raw.csv"
 mv -- "$work/raw.csv" "$output"

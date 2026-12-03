@@ -3,6 +3,8 @@ package pt.ualg.ia.perceptron.cli;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Random;
+import pt.ualg.ia.perceptron.augmentation.Augmenter;
+import pt.ualg.ia.perceptron.augmentation.MixedAugmenter;
 import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
@@ -27,7 +29,7 @@ record TrainingOptions(
     Path data,
     Path labels,
     TrainingConfig config,
-    RandomAugmenter augmenter,
+    Augmenter augmenter,
     double trainFraction,
     long splitSeed,
     int monitorCopies) {
@@ -52,6 +54,7 @@ record TrainingOptions(
         --max-epochs N           maximum epochs (default 70)
         --patience N             early stopping patience in epochs (default 15)
         --copies N               augmented copies per image and epoch (default 4)
+        --augment-profile NAME   mixed or fixed training intensity (default mixed)
         --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 0.82)
         --augment-noise X        intensity of the noise (default 0.75)
         --train-fraction X       fraction used for training (default 0.8)
@@ -87,13 +90,19 @@ record TrainingOptions(
             .patience(args.integer("patience", defaults.patience()))
             .augmentedCopies(args.integer("copies", defaults.augmentedCopies()))
             .build();
+    double geometry = args.decimal("augment-geometry", DEFAULT_GEOMETRY);
+    double noise = args.decimal("augment-noise", DEFAULT_NOISE);
+    Augmenter augmenter =
+        switch (args.string("augment-profile", "mixed")) {
+          case "mixed" -> new MixedAugmenter(geometry, noise);
+          case "fixed" -> new RandomAugmenter(geometry, noise);
+          default -> throw new IllegalArgumentException("--augment-profile must be mixed or fixed");
+        };
     return new TrainingOptions(
         args.path("data", "data/dataset.csv"),
         args.path("labels", "data/labels.csv"),
         config,
-        new RandomAugmenter(
-            args.decimal("augment-geometry", DEFAULT_GEOMETRY),
-            args.decimal("augment-noise", DEFAULT_NOISE)),
+        augmenter,
         args.decimal("train-fraction", 0.8),
         args.integer("split-seed", 42),
         args.integer("monitor-copies", DEFAULT_MONITOR_COPIES));

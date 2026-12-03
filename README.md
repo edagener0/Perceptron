@@ -44,18 +44,23 @@ momentum, regularização L2 e uma média móvel dos pesos. Em cada época são 
 por original de treino. A paragem antecipada usa o MSE num conjunto de validação fixo.
 O [histórico](reports/raw-history.csv) inclui o MSE de treino e validação por época. A
 [comparação](reports/experiments/raw.csv) usa os mesmos cinco conjuntos de validação para todos os
-perfis e inclui uma experiência com até 180 épocas.
+perfis e inclui uma experiência com até 180 épocas. Cada variante de treino tem uma
+probabilidade de 25% de usar intensidade leve, 40% de usar a intensidade configurada e 35%
+de usar intensidade padrão. O parâmetro `--augment-profile fixed` reproduz o perfil anterior.
 
 | Perfil, média em cinco divisões | Originais | Perturbações leves | Perturbações padrão |
 | --- | ---: | ---: | ---: |
 | Sem aumento | 96,20% | 93,82% | 86,47% |
 | Aumento padrão | 97,30% | 94,33% | 89,19% |
-| Configuração selecionada | 97,10% | 94,82% | 88,88% |
-| Configuração selecionada com treino prolongado | 97,20% | 94,93% | 88,98% |
+| Perfil fixo anterior | 97,10% | 94,82% | 88,88% |
+| Perfil fixo prolongado | 97,20% | 94,93% | 88,98% |
+| Mistura de intensidades | 97,40% | 94,84% | 88,98% |
 
-Escolhemos a configuração com perturbações de treino moderadas para privilegiar a robustez a
-alterações leves. Na divisão usada para selecionar os pesos guardados, o ensaio prolongado
-escolheu exatamente os mesmos pesos da época 43.
+O modelo guardado usa a mistura, que teve resultados semelhantes sob perturbações leves e
+melhorou a média nos originais e sob perturbações padrão face ao perfil fixo anterior.
+Testámos também um classificador RBF sobre os mesmos píxeis como diagnóstico. Atingiu 98,48%
+sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue conserva a unidade
+sigmoide única pedida no enunciado.
 
 Os conjuntos leve e padrão contêm as imagens reservadas mais dez variantes por imagem. Os
 resultados são locais e dependem da intensidade do gerador. A exatidão oficial será medida no

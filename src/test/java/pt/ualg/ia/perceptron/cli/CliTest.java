@@ -69,6 +69,8 @@ class CliTest {
         "2",
         "--max-epochs",
         "3",
+        "--augment-profile",
+        "fixed",
         "--copies",
         "0",
         "--monitor-copies",
@@ -211,5 +213,11 @@ class CliTest {
   void refusesFormerImageProcessingOptions() {
     assertEquals(Cli.USAGE_ERROR, run("train", "--pipeline", "deskew"));
     assertTrue(err().contains("unknown option --pipeline"));
+  }
+
+  @Test
+  void rejectsUnknownAugmentationProfiles() {
+    assertEquals(Cli.USAGE_ERROR, run("train", "--augment-profile", "unknown"));
+    assertTrue(err().contains("--augment-profile must be mixed or fixed"));
   }
 }
