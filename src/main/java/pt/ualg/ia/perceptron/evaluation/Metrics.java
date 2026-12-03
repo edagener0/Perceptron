@@ -12,7 +12,7 @@ public final class Metrics {
    * Mean squared error {@code (1/N) sum (g(z_i) - t_i)^2}.
    *
    * @param perceptron perceptron
-   * @param dataset preprocessed examples
+   * @param dataset labelled examples
    * @return mean squared error, or 0 for an empty dataset
    */
   public static double mse(Perceptron perceptron, Dataset dataset) {
@@ -23,7 +23,7 @@ public final class Metrics {
    * Mean squared error for a raw weight vector.
    *
    * @param weights bias followed by input weights
-   * @param dataset preprocessed examples
+   * @param dataset labelled examples
    * @return mean squared error, or 0 for an empty dataset
    */
   public static double mse(double[] weights, Dataset dataset) {
@@ -41,7 +41,7 @@ public final class Metrics {
    * Confusion matrix of the thresholded outputs.
    *
    * @param perceptron perceptron
-   * @param dataset preprocessed examples
+   * @param dataset labelled examples
    * @param threshold decision threshold
    * @return counts of each combination of predicted and true class
    */

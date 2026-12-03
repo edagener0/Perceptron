@@ -17,6 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import pt.ualg.ia.perceptron.TestData;
+import pt.ualg.ia.perceptron.augmentation.Perturbation;
+import pt.ualg.ia.perceptron.model.Model;
+import pt.ualg.ia.perceptron.model.ModelFile;
+import pt.ualg.ia.perceptron.model.Perceptron;
 
 class CliTest {
 
@@ -218,6 +222,76 @@ class CliTest {
   @Test
   void rejectsUnknownAugmentationProfiles() {
     assertEquals(Cli.USAGE_ERROR, run("train", "--augment-profile", "unknown"));
-    assertTrue(err().contains("--augment-profile must be mixed or fixed"));
+    assertTrue(err().contains("--augment-profile must be mixed, fixed or shift-focused"));
+  }
+
+  @Test
+  void trainsWithTheShiftFocusedProfile() throws IOException {
+    Path checkpoint = dir.resolve("shift.properties");
+    assertEquals(
+        Cli.OK,
+        run(
+            "train",
+            "--data",
+            data.toString(),
+            "--labels",
+            labels.toString(),
+            "--model",
+            checkpoint.toString(),
+            "--history",
+            dir.resolve("shift-history.csv").toString(),
+            "--runs-report",
+            dir.resolve("shift-runs.csv").toString(),
+            "--runs",
+            "1",
+            "--max-epochs",
+            "2",
+            "--augment-profile",
+            "shift-focused"));
+    assertTrue(Files.isRegularFile(checkpoint));
+  }
+
+  @Test
+  void stressReportsOnlyHeldOutImagesAndTheirSeparateVariants() throws IOException {
+    Path model = dir.resolve("constant.properties");
+    ModelFile.save(model, new Model(new Perceptron(new double[401]), 0.5));
+    assertEquals(
+        Cli.OK,
+        run(
+            "stress",
+            "--model",
+            model.toString(),
+            "--data",
+            data.toString(),
+            "--labels",
+            labels.toString(),
+            "--copies",
+            "2"));
+    List<String> rows = out().lines().toList();
+    assertEquals(Perturbation.values().length + 2, rows.size());
+    assertEquals("original,6,3,0.50000,0,3", rows.get(1));
+    for (int i = 0; i < Perturbation.values().length; i++) {
+      assertEquals(Perturbation.values()[i].id() + ",12,6,0.50000,0,6", rows.get(i + 2));
+    }
+  }
+
+  @Test
+  void stressRejectsMissingVariantsOrAnEmptyValidationSplit() throws IOException {
+    assertEquals(Cli.USAGE_ERROR, run("stress", "--copies", "0"));
+    Path model = dir.resolve("constant.properties");
+    ModelFile.save(model, new Model(new Perceptron(new double[401]), 0.5));
+    assertEquals(
+        Cli.USAGE_ERROR,
+        run(
+            "stress",
+            "--model",
+            model.toString(),
+            "--data",
+            data.toString(),
+            "--labels",
+            labels.toString(),
+            "--train-fraction",
+            "0.999"));
+    assertTrue(err().contains("the split left no validation images"));
   }
 }

@@ -23,6 +23,7 @@ public final class Cli {
           new TrainCommand(),
           new PredictCommand(),
           new EvaluateCommand(),
+          new StressCommand(),
           new ExperimentCommand(),
           new SearchCommand(System::nanoTime),
           new PreviewCommand());

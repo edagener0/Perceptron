@@ -6,6 +6,7 @@ import java.util.Random;
 import pt.ualg.ia.perceptron.augmentation.Augmenter;
 import pt.ualg.ia.perceptron.augmentation.MixedAugmenter;
 import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
+import pt.ualg.ia.perceptron.augmentation.ShiftFocusedAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.training.LossFunction;
@@ -54,7 +55,7 @@ record TrainingOptions(
         --max-epochs N           maximum epochs (default 70)
         --patience N             early stopping patience in epochs (default 15)
         --copies N               augmented copies per image and epoch (default 4)
-        --augment-profile NAME   mixed or fixed training intensity (default mixed)
+        --augment-profile NAME   mixed, fixed or shift-focused (default mixed)
         --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 0.82)
         --augment-noise X        intensity of the noise (default 0.75)
         --train-fraction X       fraction used for training (default 0.8)
@@ -96,7 +97,10 @@ record TrainingOptions(
         switch (args.string("augment-profile", "mixed")) {
           case "mixed" -> new MixedAugmenter(geometry, noise);
           case "fixed" -> new RandomAugmenter(geometry, noise);
-          default -> throw new IllegalArgumentException("--augment-profile must be mixed or fixed");
+          case "shift-focused" -> new ShiftFocusedAugmenter(geometry, noise);
+          default ->
+              throw new IllegalArgumentException(
+                  "--augment-profile must be mixed, fixed or shift-focused");
         };
     return new TrainingOptions(
         args.path("data", "data/dataset.csv"),

@@ -52,7 +52,7 @@ ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
         test unit-test integration-test coverage javadoc jar verify ci \
-        train search predict evaluate experiment preview figures report zip clean distclean \
+        train search predict evaluate stress experiment preview figures report zip clean distclean \
         docker-train docker-stop docker-status docker-export docker-smoke
 
 help: ## List the available targets
@@ -146,6 +146,9 @@ predict: compile ## Write the Kaggle submission: make predict EVAL=path/evalX.cs
 
 evaluate: compile ## Accuracy of the saved model on the labelled data
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main evaluate --model $(MODEL) $(ARGS)
+
+stress: compile ## Compare isolated perturbations on the held-out split
+	@$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main stress --model "$(MODEL)" $(ARGS)
 
 experiment: compile ## Reproduce the experiments of the report (results in reports/experiments)
 	JAVA="$(JAVA)" bash scripts/run-experiments.sh
