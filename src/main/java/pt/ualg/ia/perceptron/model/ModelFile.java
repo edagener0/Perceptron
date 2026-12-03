@@ -18,6 +18,7 @@ public final class ModelFile {
 
   /** Path of the supplied fixed-grid model, relative to the project root. */
   public static final String DEFAULT_PATH = "models/model-shape.properties";
+
   /** Property holding the preprocessing pipeline specification. */
   static final String PIPELINE = "pipeline";
 

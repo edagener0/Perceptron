@@ -68,8 +68,7 @@ final class PreviewCommand implements Command {
     for (int i = 0; i < augmented.length; i++) {
       preprocessed[i] = pipeline.applyImage(augmented[i]);
     }
-    ImageGridWriter.writePng(
-        dir.resolve("preprocessed.png"), preprocessed, COLUMNS, ZOOM);
+    ImageGridWriter.writePng(dir.resolve("preprocessed.png"), preprocessed, COLUMNS, ZOOM);
     if (model.toFile().isFile()) {
       Perceptron perceptron = ModelFile.load(model).perceptron();
       if (perceptron.inputSize() == Images.SIZE) {

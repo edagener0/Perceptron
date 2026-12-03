@@ -186,7 +186,7 @@ public final class Transforms {
    */
   public static double[] gaussianBlur(double[] image, double sigma) {
     Images.check(image);
-    return gaussianBlur(image, gaussianKernel(sigma));
+    return blurWithKernel(image, gaussianKernel(sigma));
   }
 
   private static double[] gaussianKernel(double sigma) {
@@ -203,7 +203,7 @@ public final class Transforms {
     return kernel;
   }
 
-  private static double[] gaussianBlur(double[] image, double[] kernel) {
+  private static double[] blurWithKernel(double[] image, double[] kernel) {
     int radius = kernel.length / 2;
     double[] tmp = new double[Images.SIZE];
     double[] out = new double[Images.SIZE];
@@ -240,7 +240,7 @@ public final class Transforms {
     for (int k = 0; k < Images.SIZE; k++) {
       f[k] = 2 * rng.nextDouble() - 1;
     }
-    f = gaussianBlur(f, kernel);
+    f = blurWithKernel(f, kernel);
     double max = 1e-12;
     for (double v : f) {
       max = Math.max(max, Math.abs(v));

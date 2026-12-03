@@ -76,20 +76,6 @@ public record Pipeline(List<PreprocessingStep> steps, boolean shape) {
   }
 
   /**
-   * Applies the image operations before any feature extraction.
-   *
-   * @param image raw image (not modified)
-   * @return preprocessed image
-   */
-  public double[] applyImage(double[] image) {
-    double[] out = Images.clip(image);
-    for (PreprocessingStep step : steps) {
-      out = step.apply(out);
-    }
-    return out;
-  }
-
-  /**
    * Applies the pipeline to every row of a matrix.
    *
    * @param images raw images (not modified)
@@ -120,9 +106,23 @@ public record Pipeline(List<PreprocessingStep> steps, boolean shape) {
   }
 
   /**
+   * Applies the image operations before any feature extraction.
+   *
+   * @param image raw image (not modified)
+   * @return preprocessed image
+   */
+  public double[] applyImage(double[] image) {
+    double[] out = Images.clip(image);
+    for (PreprocessingStep step : steps) {
+      out = step.apply(out);
+    }
+    return out;
+  }
+
+  /**
    * Returns the textual specification accepted by {@link #parse(String)}.
    *
-   * @return comma-separated step identifiers or {@code "none"}
+   * @return comma-separated step identifiers, {@code "none"}, or {@code "shape-grid"}
    */
   @Override
   public String toString() {

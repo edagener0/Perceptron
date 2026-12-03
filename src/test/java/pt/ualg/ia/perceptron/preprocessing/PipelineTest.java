@@ -72,7 +72,8 @@ class PipelineTest {
     assertThrows(IllegalArgumentException.class, () -> Pipeline.parse("deskew,shape-grid"));
     assertThrows(IllegalArgumentException.class, () -> Pipeline.parse("shape-grid,deskew"));
     assertThrows(
-        IllegalArgumentException.class, () -> new Pipeline(List.of(PreprocessingStep.CENTER), true));
+        IllegalArgumentException.class,
+        () -> new Pipeline(List.of(PreprocessingStep.CENTER), true));
 
     double[] image = TestData.rectangle(5, 6, 9, 10);
     assertArrayEquals(image, shape.applyImage(image));
