@@ -90,8 +90,8 @@ def table(values: list[list[str]], widths: list[int]) -> Table:
 
 
 def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
-    chart = Drawing(WIDTH, 258)
-    left, right, bottom, top = 43, WIDTH - 14, 43, 220
+    chart = Drawing(WIDTH, 220)
+    left, right, bottom, top = 43, WIDTH - 14, 43, 182
     last_epoch = int(history[-1]["epoch"])
     low, high = log10(0.05), log10(0.30)
 
@@ -130,8 +130,8 @@ def mse_chart(history: list[dict[str, str]], best_epoch: int) -> Drawing:
     for key, label, colour, legend_x in series:
         points = [(x_pos(int(row["epoch"])), y_pos(float(row[key]))) for row in history]
         chart.add(PolyLine(points, strokeColor=colour, strokeWidth=1.6))
-        chart.add(Line(legend_x, 245, legend_x + 18, 245, strokeColor=colour, strokeWidth=1.8))
-        chart.add(String(legend_x + 23, 242, label, fontName="Helvetica", fontSize=9,
+        chart.add(Line(legend_x, 207, legend_x + 18, 207, strokeColor=colour, strokeWidth=1.8))
+        chart.add(String(legend_x + 23, 204, label, fontName="Helvetica", fontSize=9,
                          fillColor=TEXT))
     return chart
 
