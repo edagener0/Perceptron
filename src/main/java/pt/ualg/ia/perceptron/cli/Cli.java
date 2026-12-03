@@ -25,6 +25,7 @@ public final class Cli {
           new EvaluateCommand(),
           new StressCommand(),
           new ExperimentCommand(),
+          new CrossValidationCommand(),
           new SearchCommand(System::nanoTime),
           new PreviewCommand());
 

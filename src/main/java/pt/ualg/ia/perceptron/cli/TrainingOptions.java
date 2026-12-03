@@ -46,8 +46,8 @@ record TrainingOptions(
       """
         --data PATH              training images (default data/dataset.csv)
         --labels PATH            training labels (default data/labels.csv)
-        --loss NAME              mse or cross-entropy (default cross-entropy)
-        --learning-rate X        step size (default 0.006)
+        --loss NAME              mse or cross-entropy (default mse)
+        --learning-rate X        step size (default 0.055 for mse or 0.006 for cross-entropy)
         --momentum X             momentum in [0, 1) (default 0.9)
         --averaging X            retention of the moving weight average in [0, 1) (default 0.99)
         --l2 X                   weight decay (default 0.0003)
@@ -70,9 +70,22 @@ record TrainingOptions(
    * @return options
    */
   static TrainingOptions from(Arguments args) {
+    return from(args, LossFunction.MSE);
+  }
+
+  /**
+   * Reads shared options with the caller's default training loss.
+   *
+   * @param args parsed command line
+   * @param defaultLoss loss used when {@code --loss} is absent
+   * @return options
+   */
+  static TrainingOptions from(Arguments args, LossFunction defaultLoss) {
+    LossFunction loss = LossFunction.fromId(args.string("loss", defaultLoss.id()));
+    double learningRate = loss == LossFunction.MSE ? 0.055 : 0.006;
     TrainingConfig defaults =
         TrainingConfig.builder()
-            .learningRate(0.006)
+            .learningRate(learningRate)
             .averaging(0.99)
             .l2(0.0003)
             .maxEpochs(70)
@@ -81,7 +94,7 @@ record TrainingOptions(
             .build();
     TrainingConfig config =
         TrainingConfig.builder()
-            .loss(LossFunction.fromId(args.string("loss", defaults.loss().id())))
+            .loss(loss)
             .learningRate(args.decimal("learning-rate", defaults.learningRate()))
             .momentum(args.decimal("momentum", defaults.momentum()))
             .averaging(args.decimal("averaging", defaults.averaging()))

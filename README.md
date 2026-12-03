@@ -21,6 +21,7 @@ sha256sum. O projeto descarrega as versões fixadas e verifica a soma SHA-256 de
 | --- | --- |
 | `make train` | Treina três sementes numa divisão estratificada 80/20 e guarda o menor MSE de validação. |
 | `make experiment` | Repete a comparação em cinco divisões, com sementes 70 a 74. |
+| `make cross-validate` | Testa cada imagem original uma vez, com conjuntos internos para treino e paragem antecipada. |
 | `make stress` | Mede o modelo guardado por perturbação e conta os erros de 3 para 8 e de 8 para 3. |
 | `make verify` | Executa formatação, análise estática, testes, cobertura por classe, Javadoc e build do JAR. |
 | `make javadoc` | Gera a referência Java em `build/javadoc/index.html`. |
@@ -40,7 +41,7 @@ O resultado é `submission.csv`, com cabeçalho `id,label`, IDs a começar em 0 
 
 ## Como medimos e treinamos
 
-A divisão é feita nos originais, antes de criar variantes. O treino usa entropia cruzada, mini-lotes,
+A divisão é feita nos originais, antes de criar variantes. O treino usa perda quadrática, mini-lotes,
 momentum, regularização L2 e uma média móvel dos pesos. Em cada época são criadas quatro variantes
 por original de treino. A paragem antecipada usa o MSE num conjunto de validação fixo.
 O [histórico](reports/raw-history.csv) inclui o MSE de treino e validação por época. A
@@ -59,10 +60,11 @@ de usar intensidade padrão. O parâmetro `--augment-profile fixed` reproduz o p
 | Reforço de deslocamento | 97,20% | 94,44% | 88,76% |
 | Mistura com perda MSE | 97,70% | 94,81% | 89,14% |
 
-O modelo guardado usa a mistura com entropia cruzada. A perda MSE aumentou a média em originais
-e nas perturbações padrão, mas produziu quatro erros adicionais nas 2 400 cópias com perturbações
-combinadas da divisão do modelo guardado. O reforço de deslocamento serve para experimentar um
-cenário em que mover o dígito seja mais frequente.
+O modelo guardado usa a mistura com perda quadrática e taxa de aprendizagem 0,055. No ensaio com
+cinco grupos de teste disjuntos, melhorou nos três cenários face à entropia cruzada. Com dez grupos,
+a diferença no cenário leve foi de duas previsões em 11 000. Na auditoria de perturbações
+combinadas da divisão do modelo guardado, a perda quadrática cometeu quatro erros adicionais
+em 2 400 cópias.
 Testámos também um classificador RBF sobre os mesmos píxeis como diagnóstico. Atingiu 98,48%
 sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue conserva a unidade
 sigmoide única pedida no enunciado.
@@ -71,6 +73,24 @@ Os conjuntos leve e padrão contêm as imagens reservadas mais dez variantes por
 resultados são locais e dependem da intensidade do gerador. A exatidão oficial será medida no
 Kaggle. `make evaluate` mede os CSV passados ao comando. Com os CSV por defeito, inclui exemplos
 usados no treino.
+
+### Comparação com grupos de teste disjuntos
+
+Cada original integra o teste de um único grupo. O treino e a paragem antecipada usam os restantes
+originais numa divisão interna 90/10. As cópias sintéticas dos originais de teste só entram no
+cálculo da exatidão. Os [resultados por grupo](reports/experiments/cross-validation.csv)
+incluem 1 000 originais e 11 000 exemplos em cada intensidade, contando os originais.
+
+| Grupos | Perda | Originais | Perturbações leves | Perturbações padrão |
+| ---: | --- | ---: | ---: | ---: |
+| 5 | Entropia cruzada | 96,70% | 94,25% | 87,37% |
+| 5 | Quadrática | 97,00% | 94,47% | 87,76% |
+| 10 | Entropia cruzada | 96,90% | 94,66% | 87,87% |
+| 10 | Quadrática | 97,20% | 94,65% | 87,92% |
+
+```bash
+make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'
+```
 
 ### Robustez por perturbação
 
@@ -82,24 +102,24 @@ O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas as dire
 | Cenário | Exatidão | 3 → 8 | 8 → 3 |
 | --- | ---: | ---: | ---: |
 | Originais | 97,50% | 4 | 1 |
-| Rotação | 95,88% | 56 | 43 |
-| Deslocamento nos dois eixos | 90,42% | 125 | 105 |
-| Ruído isolado | 97,04% | 46 | 25 |
-| Perturbações combinadas | 87,46% | 153 | 148 |
+| Rotação | 96,12% | 56 | 37 |
+| Deslocamento nos dois eixos | 90,29% | 122 | 111 |
+| Ruído isolado | 97,25% | 41 | 25 |
+| Perturbações combinadas | 87,29% | 156 | 149 |
 
 Para simular perturbações mais fortes, usa
 `make stress ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
-sementes 642 a 644, o modelo guardado teve 77,20% com intensidade combinada 1,5 e 66,38% com
+sementes 642 a 644, o modelo guardado teve 77,17% com intensidade combinada 1,5 e 66,80% com
 intensidade 2,0. Cada valor agrega 6 000 cópias sintéticas dos 200 originais reservados.
 
 O perfil `shift-focused` usa 60% de cópias deslocadas até 1,5 px por eixo e 40% da mistura.
-Nos [ensaios emparelhados](reports/experiments/paired-stress.csv), subiu de 91,51% para 91,76%
+Nos [ensaios emparelhados](reports/experiments/paired-stress.csv) com entropia cruzada, subiu de 91,51% para 91,76%
 nos deslocamentos em dois eixos e desceu de 94,84% para 94,44% no cenário leve.
 Os desenhos sintéticos adicionais e a seleção de variantes difíceis também produziram ganhos
 localizados. A previsão continua a usar os 400 valores de entrada tal como estão no CSV.
 
 ```bash
-make train MODEL=build/model-shift.properties ARGS='--augment-profile shift-focused --history build/shift-history.csv --runs-report build/shift-runs.csv'
+make train MODEL=build/model-shift.properties ARGS='--loss cross-entropy --augment-profile shift-focused --history build/shift-history.csv --runs-report build/shift-runs.csv'
 make stress MODEL=build/model-shift.properties ARGS='--copies 12'
 ```
 

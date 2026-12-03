@@ -53,7 +53,7 @@ final class ExperimentCommand implements Command {
     final String[] losses = args.string("losses", "cross-entropy").split(";");
     int splits = args.integer("splits", 5);
     Path output = args.path("output", "reports/experiments.csv");
-    TrainingOptions base = TrainingOptions.from(args);
+    TrainingOptions base = TrainingOptions.from(args, LossFunction.CROSS_ENTROPY);
     args.rejectUnused();
     if (splits < 1) {
       throw new IllegalArgumentException("--splits must be >= 1");

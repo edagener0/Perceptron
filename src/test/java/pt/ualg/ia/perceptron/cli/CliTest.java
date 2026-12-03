@@ -331,4 +331,40 @@ class CliTest {
             intensity));
     return out().lines().toList();
   }
+
+  @Test
+  void crossValidationTestsEachOriginalAndAllRequestedCopies() {
+    assertEquals(Cli.OK, crossValidate("0.8"));
+    List<String> rows = out().lines().toList();
+    assertEquals(5, rows.size());
+    String[] total = rows.getLast().split(",");
+    assertEquals("total", total[0]);
+    assertEquals("30", total[2]);
+    assertEquals("90", total[5]);
+    assertEquals("90", total[8]);
+  }
+
+  @Test
+  void crossValidationRejectsEmptyInnerSets() {
+    assertEquals(Cli.USAGE_ERROR, crossValidate("0.001"));
+    assertEquals(Cli.USAGE_ERROR, crossValidate("0.999"));
+    assertTrue(err().contains("the inner split needs training and validation images"));
+  }
+
+  private int crossValidate(String fraction) {
+    return run(
+        "cross-validate",
+        "--data",
+        data.toString(),
+        "--labels",
+        labels.toString(),
+        "--folds",
+        "3",
+        "--train-fraction",
+        fraction,
+        "--monitor-copies",
+        "2",
+        "--max-epochs",
+        "1");
+  }
 }

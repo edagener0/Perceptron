@@ -52,7 +52,7 @@ ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
         test unit-test integration-test coverage javadoc jar verify ci \
-        train search predict evaluate stress experiment preview figures report zip clean distclean \
+        train search predict evaluate stress experiment cross-validate preview figures report zip clean distclean \
         docker-train docker-stop docker-status docker-export docker-smoke
 
 help: ## List the available targets
@@ -152,6 +152,9 @@ stress: compile ## Compare isolated perturbations on the held-out split
 
 experiment: compile ## Reproduce the experiments of the report (results in reports/experiments)
 	JAVA="$(JAVA)" bash scripts/run-experiments.sh
+
+cross-validate: compile ## Measure accuracy on disjoint test folds with internal early stopping
+	@$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main cross-validate $(ARGS)
 
 figures: compile ## Preview the images and their augmented variants
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main preview --model $(MODEL)

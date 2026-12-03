@@ -17,7 +17,7 @@ cp report/generate_report.py "$group/report/"
 cp report/relatorio.pdf "$group/"
 cp models/model-raw.properties "$group/models/"
 cp reports/{raw-history,raw-runs}.csv "$group/reports/"
-cp reports/experiments/{raw,paired-stress,perturbations}.csv "$group/reports/experiments/"
+cp reports/experiments/{raw,paired-stress,perturbations,cross-validation}.csv "$group/reports/experiments/"
 cp -R "$javadoc" "$group/javadoc"
 cp "$jar" "$group/perceptron.jar"
 (cd "$temporary" && "${PYTHON:-python3}" -m zipfile -c delivery.zip PL1-G08)

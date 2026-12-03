@@ -67,7 +67,7 @@ def decimal(value: str | float, digits: int) -> str:
     return f"{float(value):.{digits}f}".replace(".", ",")
 
 
-def percent(value: str) -> str:
+def percent(value: str | float) -> str:
     return decimal(float(value) * 100, 2) + "%"
 
 
@@ -151,11 +151,12 @@ def generate() -> None:
     history = rows("reports/raw-history.csv")
     runs = rows("reports/raw-runs.csv")
     comparison = rows("reports/experiments/raw.csv")
+    cross_validation = rows("reports/experiments/cross-validation.csv")
     stress = rows("reports/experiments/perturbations.csv")
     paired_stress = rows("reports/experiments/paired-stress.csv")
     model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
     metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
-    selected = next(row for row in comparison if row["profile"] == "mixed")
+    selected = next(row for row in comparison if row["profile"] == "mse")
     extended = next(row for row in comparison if row["profile"] == "extended")
     best = min(runs, key=lambda row: float(row["validation_mse"]))
     best_epoch = int(best["best_epoch"])
@@ -181,6 +182,22 @@ def generate() -> None:
             row["seed"], row["best_epoch"], decimal(row["train_mse"], 6),
             decimal(row["validation_mse"], 6), percent(row["validation_accuracy"]),
         ])
+
+    validation_table = [["Grupos", "Receita", "Originais", "Pert. leves", "Pert. padrão"]]
+    cross_validation_names = {
+        "mixed": "Mistura, entropia cruzada",
+        "mse": "Mistura, perda quadrática",
+        "gentle": "Aumento fixo a 0,55",
+        "lighter-average": "Fixo, média móvel 0,994",
+        "shift": "Reforço de deslocamento",
+    }
+    for row in cross_validation:
+        if row["fold"] == "total":
+            validation_table.append([
+                row["folds"], cross_validation_names[row["profile"]],
+                *(percent(int(row[f"{kind}_correct"]) / int(row[f"{kind}_count"]))
+                  for kind in ("original", "mild", "standard")),
+            ])
 
     scenarios = {
         "original": "Originais",
@@ -270,8 +287,8 @@ def generate() -> None:
         ),
         table([
             ["Hiperparâmetro", "Valor"],
-            ["Perda de treino e critério de seleção", "Entropia cruzada e MSE de validação"],
-            ["Taxa de aprendizagem e mini-lote", "0,006 e 16 exemplos"],
+            ["Perda de treino e critério de seleção", "Perda quadrática e MSE de validação"],
+            ["Taxa de aprendizagem e mini-lote", "0,055 e 16 exemplos"],
             ["Momentum e regularização L2", "0,9 e 0,0003"],
             ["Retenção na média dos pesos", "0,99 por mini-lote"],
             ["Intervalo inicial dos pesos", "[-0,01, 0,01], distribuição uniforme"],
@@ -329,6 +346,39 @@ def generate() -> None:
             f"{percent(extended['mild_accuracy'])} no cenário leve."
         ),
         PageBreak(),
+        paragraph("Validação com grupos de teste disjuntos", "heading"),
+        paragraph(
+            "Os ensaios da Tabela 2 permitem repetir as mesmas divisões e comparar configurações. "
+            "Para testar a generalização sem usar o teste para escolher a época, distribuímos "
+            "os 1 000 originais por grupos de teste disjuntos. Em cada ensaio, 90% dos originais "
+            "dos restantes grupos servem para ajustar os pesos e 10% para paragem antecipada. "
+            "As variantes sintéticas de teste são geradas depois da divisão."
+        ),
+        table(validation_table, [48, 147, 87, 94, 103]),
+        paragraph(
+            "Tabela 3. Exatidão agregada nas divisões de sementes 201 (cinco grupos) e 202 "
+            "(dez grupos). Em cada cenário de perturbação há dez cópias por original de teste "
+            "e um total de 11 000 exemplos, contando também os originais.",
+            "caption",
+        ),
+        paragraph("Seleção da perda de treino", "subhead"),
+        paragraph(
+            "Com cinco grupos, a combinação de mistura de intensidades e perda quadrática acertou "
+            "mais 3 originais, 25 exemplos com perturbações leves e 43 na intensidade padrão face "
+            "à entropia cruzada. Com dez grupos, acertou mais 3 originais e mais 5 exemplos na "
+            "intensidade padrão e teve menos 2 acertos no cenário leve. A perda quadrática foi "
+            "a escolha para a nova execução de treino na divisão 80/20."
+        ),
+        paragraph(
+            "Os ensaios com espelhamento, maior peso para estilos difíceis, mistura de previsões "
+            "de treino e verificação com outras intensidades deram ganhos pequenos ou trocaram "
+            "exatidão entre cenários. O treino de entrega usa o conjunto de dados fornecido "
+            "e variantes sintéticas, seguindo a arquitetura de uma unidade sigmoide."
+        ),
+        paragraph(
+            "<font name='Courier'>make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'</font>"
+        ),
+        PageBreak(),
         paragraph("Robustez por tipo de perturbação", "heading"),
         paragraph(
             "A auditoria deu ao perceptrão os 200 originais reservados e 2 400 cópias "
@@ -338,23 +388,22 @@ def generate() -> None:
         ),
         table(stress_table, [193, 72, 81, 65, 68]),
         paragraph(
-            "Tabela 3. Auditoria do modelo guardado na divisão de semente 42. A linha de "
+            "Tabela 4. Auditoria do modelo guardado na divisão de semente 42. A linha de "
             "perturbações combinadas usa apenas cópias e uma semente distinta da "
             "monitorização da Tabela 2.", "caption",
         ),
         paragraph(
             "Ao aumentar a intensidade combinada do gerador para 1,5 e 2,0, o modelo "
-            "obteve 77,20% e 66,38% respetivamente. Cada valor agrega 6 000 cópias dos "
+            "obteve 77,17% e 66,80% respetivamente. Cada valor agrega 6 000 cópias dos "
             "mesmos 200 originais. A opção <font name='Courier'>--combined-intensity</font> "
             "controla esta simulação."
         ),
         paragraph("Treino focado em deslocamentos", "subhead"),
         paragraph(
             "O perfil <font name='Courier'>shift-focused</font> dedica 60% das variantes "
-            "de treino a deslocar o dígito. Nas cinco divisões, a exatidão sob deslocamento "
+            "de treino a deslocar o dígito. Nos ensaios com entropia cruzada, a exatidão sob deslocamento "
             f"em dois eixos passou de {shift_scores['mixed']} para {shift_scores['shift-focused']}. "
-            "A média no cenário leve desceu de 94,84% para 94,44%. A configuração do modelo "
-            "guardado continua a usar a mistura de intensidades com entropia cruzada."
+            "A média no cenário leve desceu de 94,84% para 94,44%."
         ),
         paragraph("Outros ensaios", "subhead"),
         paragraph(
@@ -379,8 +428,8 @@ def generate() -> None:
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 111 testes bem-sucedidos, com 100% de cobertura "
-            "JaCoCo das 40 classes. A suite verifica a "
+            "A execução local com JUnit obteve 117 testes bem-sucedidos, com 100% de cobertura "
+            "JaCoCo das 44 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
             "dos valores brutos, a seleção do perfil de aumento, o relatório por perturbação "

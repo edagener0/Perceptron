@@ -22,11 +22,22 @@ paired_stress() {
   local profile="$1"
   local split
   for split in {70..74}; do
-    "${main[@]}" train --augment-profile "$profile" --split-seed "$split" --seed "$split" --runs 1 \
+    "${main[@]}" train --loss cross-entropy --augment-profile "$profile" --split-seed "$split" \
+      --seed "$split" --runs 1 \
       --model "$work/model.properties" --history "$work/history.csv" --runs-report "$work/runs.csv" >&2
     "${main[@]}" stress --model "$work/model.properties" --split-seed "$split" --seed "$((split + 772))" \
       | tr -d '\r' | awk -v profile="$profile" -v seed="$split" 'NR > 1 {print profile "," seed "," $0}'
   done
+}
+
+cross_validation() {
+  local profile="$1"
+  local seed="$2"
+  local folds="$3"
+  shift 3
+  "${main[@]}" cross-validate --split-seed "$seed" --folds "$folds" --train-fraction 0.9 "$@" \
+    | tr -d '\r' | awk -v profile="$profile" -v seed="$seed" -v folds="$folds" \
+      'NR > 1 {print profile "," seed "," folds "," $0}'
 }
 
 {
@@ -49,4 +60,17 @@ paired_stress() {
 } > "$work/paired-stress.csv"
 
 "${main[@]}" stress --copies 12 | tr -d '\r' > "$work/perturbations.csv"
-mv -- "$work/"{raw,paired-stress,perturbations}.csv "$output/"
+
+{
+  printf 'profile,split_seed,folds,fold,original_correct,original_count,original_accuracy,mild_correct,mild_count,mild_accuracy,standard_correct,standard_count,standard_accuracy\n'
+  cross_validation mixed 201 5 --loss cross-entropy
+  cross_validation mse 201 5 --loss mse --learning-rate 0.055
+  cross_validation gentle 201 5 --loss cross-entropy --augment-profile fixed \
+    --augment-geometry 0.55 --augment-noise 0.55
+  cross_validation lighter-average 201 5 --loss cross-entropy --augment-profile fixed --augment-geometry 0.67 \
+    --augment-noise 0.61 --averaging 0.994 --l2 0.00015
+  cross_validation shift 201 5 --loss cross-entropy --augment-profile shift-focused
+  cross_validation mixed 202 10 --loss cross-entropy
+  cross_validation mse 202 10 --loss mse --learning-rate 0.055
+} > "$work/cross-validation.csv"
+mv -- "$work/"{raw,paired-stress,perturbations,cross-validation}.csv "$output/"
