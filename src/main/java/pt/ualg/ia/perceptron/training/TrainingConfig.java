@@ -14,6 +14,7 @@ package pt.ualg.ia.perceptron.training;
  * @param augmentedCopies freshly augmented copies of each training image generated every epoch
  * @param loss loss function minimised
  * @param initScale weights are initialised uniformly in {@code [-initScale, initScale]}
+ * @param averaging fraction of the previous moving average retained after a mini-batch
  */
 public record TrainingConfig(
     double learningRate,
@@ -25,7 +26,8 @@ public record TrainingConfig(
     double minDelta,
     int augmentedCopies,
     LossFunction loss,
-    double initScale) {
+    double initScale,
+    double averaging) {
 
   /**
    * Creates a configuration after validating every hyperparameter.
@@ -43,6 +45,7 @@ public record TrainingConfig(
     require(augmentedCopies >= 0, "augmentedCopies must be >= 0");
     require(loss != null, "loss is required");
     require(initScale >= 0 && Double.isFinite(initScale), "initScale must be >= 0");
+    require(averaging >= 0 && averaging < 1, "averaging must be in [0, 1)");
   }
 
   /**
@@ -70,7 +73,8 @@ public record TrainingConfig(
         .minDelta(minDelta)
         .augmentedCopies(augmentedCopies)
         .loss(loss)
-        .initScale(initScale);
+        .initScale(initScale)
+        .averaging(averaging);
   }
 
   private static void require(boolean condition, String message) {
@@ -91,6 +95,7 @@ public record TrainingConfig(
     private int augmentedCopies = 8;
     private LossFunction loss = LossFunction.CROSS_ENTROPY;
     private double initScale = 0.01;
+    private double averaging;
 
     private Builder() {}
 
@@ -205,6 +210,17 @@ public record TrainingConfig(
     }
 
     /**
+     * Sets the retention of the exponential moving average of the weights.
+     *
+     * @param value retention in [0, 1), with 0 selecting the latest update
+     * @return this builder
+     */
+    public Builder averaging(double value) {
+      averaging = value;
+      return this;
+    }
+
+    /**
      * Builds the configuration.
      *
      * @return validated configuration
@@ -220,7 +236,8 @@ public record TrainingConfig(
           minDelta,
           augmentedCopies,
           loss,
-          initScale);
+          initScale,
+          averaging);
     }
   }
 }

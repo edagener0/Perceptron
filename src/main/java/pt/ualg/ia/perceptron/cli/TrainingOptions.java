@@ -6,7 +6,6 @@ import java.util.Random;
 import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
-import pt.ualg.ia.perceptron.preprocessing.Pipeline;
 import pt.ualg.ia.perceptron.training.LossFunction;
 import pt.ualg.ia.perceptron.training.Trainer;
 import pt.ualg.ia.perceptron.training.TrainingConfig;
@@ -20,7 +19,6 @@ import pt.ualg.ia.perceptron.training.TrainingData;
  * @param labels path of {@code labels.csv}
  * @param config gradient descent hyperparameters
  * @param augmenter augmentation of the training images
- * @param pipeline preprocessing pipeline
  * @param trainFraction fraction of each class used for training
  * @param splitSeed seed of the training/validation split
  * @param monitorCopies augmented copies per example in the monitoring sets
@@ -30,32 +28,32 @@ record TrainingOptions(
     Path labels,
     TrainingConfig config,
     RandomAugmenter augmenter,
-    Pipeline pipeline,
     double trainFraction,
     long splitSeed,
     int monitorCopies) {
 
-  static final String DEFAULT_PIPELINE = "shape-grid";
-  static final double DEFAULT_AUGMENTATION = 1.0;
   static final int DEFAULT_MONITOR_COPIES = 10;
+
+  private static final double DEFAULT_GEOMETRY = 0.82;
+  private static final double DEFAULT_NOISE = 0.75;
+  private static final RandomAugmenter MILD_VALIDATION = new RandomAugmenter(0.5, 0.5);
 
   /** Usage text of the shared options. */
   static final String USAGE =
       """
         --data PATH              training images (default data/dataset.csv)
         --labels PATH            training labels (default data/labels.csv)
-        --pipeline STEPS         none, shape-grid, or a list of median,despeckle,center,deskew,
-                                 normalize,blur (default shape-grid)
         --loss NAME              mse or cross-entropy (default cross-entropy)
-        --learning-rate X        step size (default 0.08)
+        --learning-rate X        step size (default 0.006)
         --momentum X             momentum in [0, 1) (default 0.9)
-        --l2 X                   weight decay (default 1e-4)
+        --averaging X            retention of the moving weight average in [0, 1) (default 0.99)
+        --l2 X                   weight decay (default 0.0003)
         --batch-size N           examples per update (default 16)
         --max-epochs N           maximum epochs (default 70)
         --patience N             early stopping patience in epochs (default 15)
-        --copies N               augmented copies per image and epoch (default 2)
-        --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 1)
-        --augment-noise X        intensity of the noise (default 1)
+        --copies N               augmented copies per image and epoch (default 4)
+        --augment-geometry X     intensity of rotations, scaling, shear, shifts (default 0.82)
+        --augment-noise X        intensity of the noise (default 0.75)
         --train-fraction X       fraction used for training (default 0.8)
         --split-seed N           seed of the training/validation split (default 42)
         --monitor-copies N       augmented copies in the MSE monitoring sets (default 10)
@@ -70,16 +68,19 @@ record TrainingOptions(
   static TrainingOptions from(Arguments args) {
     TrainingConfig defaults =
         TrainingConfig.builder()
-            .learningRate(0.08)
+            .learningRate(0.006)
+            .averaging(0.99)
+            .l2(0.0003)
             .maxEpochs(70)
             .patience(15)
-            .augmentedCopies(2)
+            .augmentedCopies(4)
             .build();
     TrainingConfig config =
         TrainingConfig.builder()
             .loss(LossFunction.fromId(args.string("loss", defaults.loss().id())))
             .learningRate(args.decimal("learning-rate", defaults.learningRate()))
             .momentum(args.decimal("momentum", defaults.momentum()))
+            .averaging(args.decimal("averaging", defaults.averaging()))
             .l2(args.decimal("l2", defaults.l2()))
             .batchSize(args.integer("batch-size", defaults.batchSize()))
             .maxEpochs(args.integer("max-epochs", defaults.maxEpochs()))
@@ -91,9 +92,8 @@ record TrainingOptions(
         args.path("labels", "data/labels.csv"),
         config,
         new RandomAugmenter(
-            args.decimal("augment-geometry", DEFAULT_AUGMENTATION),
-            args.decimal("augment-noise", DEFAULT_AUGMENTATION)),
-        Pipeline.parse(args.string("pipeline", DEFAULT_PIPELINE)),
+            args.decimal("augment-geometry", DEFAULT_GEOMETRY),
+            args.decimal("augment-noise", DEFAULT_NOISE)),
         args.decimal("train-fraction", 0.8),
         args.integer("split-seed", 42),
         args.integer("monitor-copies", DEFAULT_MONITOR_COPIES));
@@ -102,7 +102,7 @@ record TrainingOptions(
   /**
    * Loads the labelled dataset.
    *
-   * @return images clipped to [0, 1] and their targets
+   * @return original pixel values and their targets
    * @throws IOException if a file cannot be read
    */
   Dataset loadDataset() throws IOException {
@@ -129,7 +129,18 @@ record TrainingOptions(
    * @return training data
    */
   TrainingData trainingData(Dataset.Split split, long seed) {
-    return TrainingData.of(split, RandomAugmenter.standard(), pipeline, monitorCopies, seed);
+    return TrainingData.of(split, RandomAugmenter.standard(), monitorCopies, seed);
+  }
+
+  /**
+   * Generates the fixed mild validation variants using only held-out originals.
+   *
+   * @param heldOut original validation images
+   * @param seed seed of the validation augmentation
+   * @return originals and mildly perturbed copies
+   */
+  Dataset mildValidation(Dataset heldOut, long seed) {
+    return MILD_VALIDATION.expand(heldOut, monitorCopies, new Random(seed));
   }
 
   /**
@@ -138,6 +149,6 @@ record TrainingOptions(
    * @return trainer
    */
   Trainer trainer() {
-    return new Trainer(config, augmenter, pipeline);
+    return new Trainer(config, augmenter);
   }
 }

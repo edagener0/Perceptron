@@ -10,18 +10,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import pt.ualg.ia.perceptron.model.ModelFile;
 
 /** End-to-end run of the command-line workflow on the real dataset. */
 class CliIntegrationTest {
 
   @TempDir Path dir;
 
-  @ParameterizedTest
-  @ValueSource(strings = {"despeckle,deskew", "shape-grid"})
-  void trainsOnDatasetAndWritesValidSubmission(String pipeline) throws IOException {
+  @Test
+  void trainsOnDatasetAndWritesValidSubmission() throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     PrintStream stream = new PrintStream(out, true, StandardCharsets.UTF_8);
     Cli cli = new Cli(stream, stream);
@@ -38,14 +37,13 @@ class CliIntegrationTest {
             dir.resolve("runs.csv").toString(),
             "--runs",
             "2",
-            "--pipeline",
-            pipeline,
             "--max-epochs",
             "15",
             "--copies",
             "1",
             "--monitor-copies",
             "1"));
+    assertEquals(400, ModelFile.load(model).perceptron().inputSize());
     Path submission = dir.resolve("submission.csv");
     assertEquals(
         Cli.OK,
@@ -63,7 +61,10 @@ class CliIntegrationTest {
     int errors = 0;
     List<String> labels = Files.readAllLines(Path.of("data/labels.csv"));
     for (int i = 0; i < 1000; i++) {
-      int predicted = Integer.parseInt(lines.get(i + 1).split(",")[1]);
+      String[] columns = lines.get(i + 1).split(",");
+      assertEquals(Integer.toString(i), columns[0]);
+      int predicted = Integer.parseInt(columns[1]);
+      assertTrue(predicted == 0 || predicted == 1);
       errors += predicted == ("8".equals(labels.get(i).trim()) ? 1 : 0) ? 0 : 1;
     }
     assertTrue(errors < 50, "training-set errors: " + errors);
@@ -71,15 +72,8 @@ class CliIntegrationTest {
     Path figures = dir.resolve("figures");
     assertEquals(
         Cli.OK,
-        cli.run(
-            "preview",
-            "--model",
-            model.toString(),
-            "--pipeline",
-            pipeline,
-            "--output-dir",
-            figures.toString()));
-    assertTrue(Files.isRegularFile(figures.resolve("preprocessed.png")));
-    assertEquals(!"shape-grid".equals(pipeline), Files.exists(figures.resolve("weights.png")));
+        cli.run("preview", "--model", model.toString(), "--output-dir", figures.toString()));
+    assertTrue(Files.isRegularFile(figures.resolve("original.png")));
+    assertTrue(Files.isRegularFile(figures.resolve("weights.png")));
   }
 }

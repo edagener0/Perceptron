@@ -1,5 +1,6 @@
 package pt.ualg.ia.perceptron.augmentation;
 
+import java.util.Arrays;
 import java.util.Random;
 import pt.ualg.ia.perceptron.data.Dataset;
 
@@ -33,15 +34,20 @@ public interface Augmenter {
     if (copies < 0) {
       throw new IllegalArgumentException("copies must be >= 0: " + copies);
     }
+    if (copies == 0) {
+      return dataset;
+    }
     int n = dataset.size();
-    double[][] x = new double[n * (copies + 1)][];
-    double[] t = new double[x.length];
-    for (int c = 0; c <= copies; c++) {
+    double[][] originals = dataset.inputs();
+    double[] targets = dataset.targets();
+    double[][] x = Arrays.copyOf(originals, n * (copies + 1));
+    double[] t = Arrays.copyOf(targets, x.length);
+    for (int c = 1; c <= copies; c++) {
+      int offset = c * n;
       for (int i = 0; i < n; i++) {
-        double[] original = dataset.input(i);
-        x[c * n + i] = c == 0 ? original : augment(original, rng);
-        t[c * n + i] = dataset.target(i);
+        x[offset + i] = augment(originals[i], rng);
       }
+      System.arraycopy(targets, 0, t, offset, n);
     }
     return new Dataset(x, t);
   }

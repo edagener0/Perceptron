@@ -76,7 +76,7 @@ public final class CsvFiles {
     int[] labels = new int[m.length];
     for (int i = 0; i < m.length; i++) {
       double v = m[i][m[i].length - 1];
-      if (Math.abs(v - Math.rint(v)) > 0 || Double.isNaN(v)) {
+      if (Math.abs(v - Math.rint(v)) > 0 || v < Integer.MIN_VALUE || v > Integer.MAX_VALUE) {
         throw new IllegalArgumentException(path + ", row " + (i + 1) + ": not an integer: " + v);
       }
       labels[i] = (int) v;
@@ -104,7 +104,26 @@ public final class CsvFiles {
   }
 
   /**
-   * Loads the labelled dataset, clipping every pixel to [0, 1].
+   * Reads the finite pixel values of 20-by-20 images without modifying them.
+   *
+   * @param path CSV file
+   * @return one 400-pixel vector per image
+   * @throws IOException if the file cannot be read
+   * @throws IllegalArgumentException if it contains no images or an image has the wrong width
+   */
+  public static double[][] readImages(Path path) throws IOException {
+    double[][] images = readMatrix(path);
+    if (images.length == 0) {
+      throw new IllegalArgumentException(path + ": no images");
+    }
+    if (images[0].length != Images.SIZE) {
+      throw new IllegalArgumentException(path + ": expected " + Images.SIZE + " pixels per image");
+    }
+    return images;
+  }
+
+  /**
+   * Loads the labelled dataset with the pixel values exactly as stored in the CSV.
    *
    * @param inputs path of {@code dataset.csv}
    * @param labels path of {@code labels.csv}
@@ -112,8 +131,7 @@ public final class CsvFiles {
    * @throws IOException if a file cannot be read
    */
   public static Dataset readDataset(Path inputs, Path labels) throws IOException {
-    double[][] x = Images.clip(readMatrix(inputs));
-    return new Dataset(x, encodeLabels(readLabels(labels)));
+    return new Dataset(readImages(inputs), encodeLabels(readLabels(labels)));
   }
 
   /**
@@ -151,6 +169,10 @@ public final class CsvFiles {
       } catch (NumberFormatException e) {
         throw new IllegalArgumentException(
             path + ", line " + lineNumber + ", column " + (j + 1) + ": not a number", e);
+      }
+      if (!Double.isFinite(row[j])) {
+        throw new IllegalArgumentException(
+            path + ", line " + lineNumber + ", column " + (j + 1) + ": expected a finite number");
       }
     }
     return row;

@@ -18,7 +18,7 @@ final class EvaluateCommand implements Command {
   private static final String USAGE =
       """
       evaluate   measure a saved model on labelled images, original and augmented
-        --model PATH             trained model (default models/model-shape.properties)
+        --model PATH             trained model (default models/model-raw.properties)
         --data PATH              images (default data/dataset.csv)
         --labels PATH            labels (default data/labels.csv)
         --copies N               augmented copies per image (default 10)
@@ -66,15 +66,14 @@ final class EvaluateCommand implements Command {
   }
 
   private static void report(PrintStream out, String name, Model model, Dataset raw) {
-    Dataset x = model.pipeline().apply(raw);
-    ConfusionMatrix m = Metrics.confusion(model.perceptron(), x, model.threshold());
+    ConfusionMatrix m = Metrics.confusion(model.perceptron(), raw, model.threshold());
     out.printf(
         Locale.ROOT,
         "%-9s images=%d accuracy=%.4f mse=%.5f errors=%d (3 as 8: %d, 8 as 3: %d)%n",
         name,
         m.total(),
         m.accuracy(),
-        Metrics.mse(model.perceptron(), x),
+        Metrics.mse(model.perceptron(), raw),
         m.errors(),
         m.falsePositives(),
         m.falseNegatives());

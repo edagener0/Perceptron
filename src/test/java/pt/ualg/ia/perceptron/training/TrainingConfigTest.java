@@ -23,8 +23,10 @@ class TrainingConfigTest {
             .augmentedCopies(2)
             .loss(LossFunction.MSE)
             .initScale(0.1)
+            .averaging(0.8)
             .build();
-    assertEquals(new TrainingConfig(0.2, 0.5, 0.01, 8, 10, 3, 0.001, 2, LossFunction.MSE, 0.1), c);
+    assertEquals(
+        new TrainingConfig(0.2, 0.5, 0.01, 8, 10, 3, 0.001, 2, LossFunction.MSE, 0.1, 0.8), c);
     assertEquals(c, c.toBuilder().build());
   }
 
@@ -45,7 +47,9 @@ class TrainingConfigTest {
             b -> b.augmentedCopies(-1),
             b -> b.loss(null),
             b -> b.initScale(-1),
-            b -> b.initScale(Double.POSITIVE_INFINITY));
+            b -> b.initScale(Double.POSITIVE_INFINITY),
+            b -> b.averaging(-0.1),
+            b -> b.averaging(1));
     for (UnaryOperator<TrainingConfig.Builder> change : invalid) {
       TrainingConfig.Builder builder = change.apply(TrainingConfig.builder());
       assertThrows(IllegalArgumentException.class, builder::build);

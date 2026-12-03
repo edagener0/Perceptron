@@ -11,6 +11,7 @@ import java.util.Locale;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.data.OutputFiles;
 import pt.ualg.ia.perceptron.evaluation.Metrics;
+import pt.ualg.ia.perceptron.evaluation.ValidationMetrics;
 import pt.ualg.ia.perceptron.model.Model;
 import pt.ualg.ia.perceptron.model.ModelFile;
 import pt.ualg.ia.perceptron.model.Perceptron;
@@ -24,9 +25,9 @@ final class TrainCommand implements Command {
   private static final String USAGE =
       """
       train      train perceptrons with several seeds and keep the lowest validation MSE
-        --model PATH             output model (default models/model-shape.properties)
-        --history PATH           MSE per epoch of the best run (default reports/shape-history.csv)
-        --runs-report PATH       summary of every run (default reports/shape-runs.csv)
+        --model PATH             output model (default models/model-raw.properties)
+        --history PATH           MSE per epoch of the best run (default reports/raw-history.csv)
+        --runs-report PATH       summary of every run (default reports/raw-runs.csv)
         --runs N                 number of seeds (default 3)
         --seed N                 first seed (default 1)
       """
@@ -50,8 +51,8 @@ final class TrainCommand implements Command {
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
     Path modelPath = args.path("model", ModelFile.DEFAULT_PATH);
-    Path historyPath = args.path("history", "reports/shape-history.csv");
-    final Path runsPath = args.path("runs-report", "reports/shape-runs.csv");
+    Path historyPath = args.path("history", "reports/raw-history.csv");
+    final Path runsPath = args.path("runs-report", "reports/raw-runs.csv");
     int runs = args.integer("runs", 3);
     long seed = args.integer("seed", 1);
     TrainingOptions options = TrainingOptions.from(args);
@@ -62,18 +63,22 @@ final class TrainCommand implements Command {
     List<TrainingResult> results =
         new MultiStartTrainer(options.trainer()).trainAll(data, seed, runs);
     TrainingResult best = results.get(0);
-    Model model = new Model(options.pipeline(), best.perceptron(), Perceptron.DEFAULT_THRESHOLD);
-    ModelFile.save(modelPath, model);
+    Model model = new Model(best.perceptron(), Perceptron.DEFAULT_THRESHOLD);
+    ValidationMetrics validation =
+        ValidationMetrics.measure(
+            model,
+            split.validation(),
+            options.mildValidation(split.validation(), options.splitSeed()),
+            data.validationMonitor());
+    ModelFile.save(modelPath, model, validation);
     best.history().writeCsv(historyPath);
     writeRuns(runsPath, results, data);
 
-    Dataset cleanValidation = options.pipeline().apply(split.validation());
     out.printf(
         Locale.ROOT,
-        "training: %d images, validation: %d images, pipeline: %s, loss: %s%n",
+        "training: %d images, validation: %d images, loss: %s%n",
         split.training().size(),
         split.validation().size(),
-        options.pipeline(),
         options.config().loss().id());
     out.printf(
         Locale.ROOT,
@@ -89,10 +94,10 @@ final class TrainCommand implements Command {
         best.validationMse());
     out.printf(
         Locale.ROOT,
-        "validation accuracy: original %.4f, augmented %.4f%n",
-        Metrics.confusion(best.perceptron(), cleanValidation, model.threshold()).accuracy(),
-        Metrics.confusion(best.perceptron(), data.validationMonitor(), model.threshold())
-            .accuracy());
+        "validation accuracy: original %.4f, mild %.4f, standard %.4f%n",
+        validation.originalAccuracy(),
+        validation.mildAccuracy(),
+        validation.standardAccuracy());
     out.println("model saved to " + modelPath);
   }
 

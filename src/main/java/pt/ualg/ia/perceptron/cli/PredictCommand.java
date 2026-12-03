@@ -13,7 +13,7 @@ final class PredictCommand implements Command {
   private static final String USAGE =
       """
       predict    classify evalX.csv and write the Kaggle submission (id,label)
-        --model PATH             trained model (default models/model-shape.properties)
+        --model PATH             trained model (default models/model-raw.properties)
         --input PATH             images to classify (default evalX.csv)
         --output PATH            submission file (default submission.csv)
       """;
@@ -41,7 +41,7 @@ final class PredictCommand implements Command {
     args.rejectUnused();
 
     Model model = ModelFile.load(modelPath);
-    int[] labels = model.predict(CsvFiles.readMatrix(input));
+    int[] labels = model.predict(CsvFiles.readImages(input));
     CsvFiles.writeSubmission(output, labels);
     int eights = 0;
     for (int label : labels) {

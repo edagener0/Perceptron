@@ -67,8 +67,6 @@ class CliTest {
         dir.resolve("runs.csv").toString(),
         "--runs",
         "2",
-        "--pipeline",
-        "none",
         "--max-epochs",
         "3",
         "--copies",
@@ -159,10 +157,8 @@ class CliTest {
             data.toString(),
             "--labels",
             labels.toString(),
-            "--pipelines",
-            "none;center+blur",
             "--losses",
-            "mse",
+            "cross-entropy;mse",
             "--splits",
             "2",
             "--max-epochs",
@@ -175,7 +171,8 @@ class CliTest {
             csv.toString()));
     List<String> rows = Files.readAllLines(csv);
     assertEquals(3, rows.size());
-    assertTrue(rows.get(2).startsWith("center+blur,mse,"));
+    assertTrue(rows.get(1).startsWith("cross-entropy,"));
+    assertTrue(rows.get(2).startsWith("mse,"));
   }
 
   @Test
@@ -198,16 +195,21 @@ class CliTest {
       figures.toString(),
       "--model",
       dir.resolve("model.properties").toString(),
-      "--pipeline",
-      "deskew",
       "--seed",
       "1"
     };
     assertEquals(Cli.OK, run(preview));
-    assertTrue(Files.isRegularFile(figures.resolve("preprocessed.png")));
+    assertTrue(Files.isRegularFile(figures.resolve("original.png")));
+    assertTrue(Files.isRegularFile(figures.resolve("augmented.png")));
     assertFalse(Files.exists(figures.resolve("weights.png")));
     assertEquals(Cli.OK, train(dir.resolve("model.properties")));
     assertEquals(Cli.OK, run(preview));
     assertTrue(Files.isRegularFile(figures.resolve("weights.png")));
+  }
+
+  @Test
+  void refusesFormerImageProcessingOptions() {
+    assertEquals(Cli.USAGE_ERROR, run("train", "--pipeline", "deskew"));
+    assertTrue(err().contains("unknown option --pipeline"));
   }
 }

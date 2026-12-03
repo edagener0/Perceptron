@@ -53,6 +53,10 @@ class CsvFilesTest {
     assertThrows(IllegalArgumentException.class, () -> CsvFiles.readLabels(fraction));
     Path nan = write("n.csv", "NaN\n");
     assertThrows(IllegalArgumentException.class, () -> CsvFiles.readLabels(nan));
+    for (String overflows : new String[] {"2147483648", "-2147483649"}) {
+      Path tooLarge = write("overflow.csv", overflows + "\n");
+      assertThrows(IllegalArgumentException.class, () -> CsvFiles.readLabels(tooLarge));
+    }
   }
 
   @Test
@@ -62,14 +66,22 @@ class CsvFilesTest {
   }
 
   @Test
-  void readsDatasetAndClipsPixels() throws IOException {
+  void preservesPixelValuesEvenOutsideTheUnitInterval() throws IOException {
     Dataset original = TestData.bars(2, 1);
     Path[] files = TestData.writeCsv(dir, original);
     Files.writeString(files[0], Files.readString(files[0]).replaceFirst("^0\\.0", "-0.5"));
     Dataset read = CsvFiles.readDataset(files[0], files[1]);
     assertEquals(4, read.size());
-    assertEquals(0.0, read.input(0)[0]);
+    assertEquals(-0.5, read.input(0)[0]);
     assertArrayEquals(original.targets(), read.targets());
+  }
+
+  @Test
+  void rejectsMissingPixelsAndEmptyImages() throws IOException {
+    Path shortRow = write("short.csv", "0,1\n");
+    Path empty = write("empty.csv", "");
+    assertThrows(IllegalArgumentException.class, () -> CsvFiles.readImages(shortRow));
+    assertThrows(IllegalArgumentException.class, () -> CsvFiles.readImages(empty));
   }
 
   @Test

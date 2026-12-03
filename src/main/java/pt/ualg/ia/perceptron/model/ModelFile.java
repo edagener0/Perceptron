@@ -6,9 +6,10 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Properties;
-import pt.ualg.ia.perceptron.data.OutputFiles;
-import pt.ualg.ia.perceptron.preprocessing.Pipeline;
+import pt.ualg.ia.perceptron.evaluation.ValidationMetrics;
 
 /**
  * Saves and loads models as a small, human-readable properties file, so that predictions on the
@@ -16,11 +17,11 @@ import pt.ualg.ia.perceptron.preprocessing.Pipeline;
  */
 public final class ModelFile {
 
-  /** Path of the supplied fixed-grid model, relative to the project root. */
-  public static final String DEFAULT_PATH = "models/model-shape.properties";
+  /** Path of the supplied raw-pixel model, relative to the project root. */
+  public static final String DEFAULT_PATH = "models/model-raw.properties";
 
-  /** Property holding the preprocessing pipeline specification. */
-  static final String PIPELINE = "pipeline";
+  private static final String INPUT_FORMAT = "input-format";
+  private static final String RAW_PIXELS = "raw-pixels-v1";
 
   /** Property holding the decision threshold. */
   static final String THRESHOLD = "threshold";
@@ -38,7 +39,35 @@ public final class ModelFile {
    * @throws IOException if the file cannot be written
    */
   public static void save(Path path, Model model) throws IOException {
-    OutputFiles.prepare(path);
+    save(path, model, null);
+  }
+
+  /**
+   * Atomically publishes the weights and validation results in one file.
+   *
+   * @param path destination file
+   * @param model model to save
+   * @param metrics validation results for the same weights, or null if unavailable
+   * @throws IOException if the file cannot be written or replaced atomically
+   */
+  public static void save(Path path, Model model, ValidationMetrics metrics) throws IOException {
+    Path target = path.toAbsolutePath();
+    Path directory = target.getParent();
+    if (directory == null) {
+      throw new IllegalArgumentException("expected a model file within a directory: " + path);
+    }
+    Files.createDirectories(directory);
+    Path pending = Files.createTempFile(directory, ".model-", ".tmp");
+    try {
+      write(pending, model, metrics);
+      Files.move(
+          pending, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } finally {
+      Files.deleteIfExists(pending);
+    }
+  }
+
+  private static void write(Path path, Model model, ValidationMetrics metrics) throws IOException {
     double[] w = model.perceptron().weights();
     StringBuilder weights = new StringBuilder();
     for (int j = 0; j < w.length; j++) {
@@ -46,9 +75,25 @@ public final class ModelFile {
     }
     try (BufferedWriter out = Files.newBufferedWriter(path, StandardCharsets.UTF_8)) {
       out.write("# Sigmoid perceptron for digits 3 (0) and 8 (1); weights are w0 (bias), w1..wn\n");
-      out.write(PIPELINE + "=" + model.pipeline() + "\n");
+      out.write(INPUT_FORMAT + "=" + RAW_PIXELS + "\n");
       out.write(THRESHOLD + "=" + model.threshold() + "\n");
       out.write(WEIGHTS + "=" + weights + "\n");
+      if (metrics != null) {
+        out.write(String.format(Locale.ROOT, "validation.mse=%.10f%n", metrics.mse()));
+        out.write(
+            String.format(
+                Locale.ROOT,
+                "validation.original_percent=%.4f%n",
+                100 * metrics.originalAccuracy()));
+        out.write(
+            String.format(
+                Locale.ROOT, "validation.mild_percent=%.4f%n", 100 * metrics.mildAccuracy()));
+        out.write(
+            String.format(
+                Locale.ROOT,
+                "validation.standard_percent=%.4f%n",
+                100 * metrics.standardAccuracy()));
+      }
     }
   }
 
@@ -66,15 +111,15 @@ public final class ModelFile {
       p.load(in);
     }
     try {
-      String[] parts = required(p, WEIGHTS).split(",");
+      if (!RAW_PIXELS.equals(required(p, INPUT_FORMAT))) {
+        throw new IllegalArgumentException(path + ": expected a raw-pixel model");
+      }
+      String[] parts = required(p, WEIGHTS).split(",", -1);
       double[] w = new double[parts.length];
       for (int j = 0; j < parts.length; j++) {
         w[j] = Double.parseDouble(parts[j].trim());
       }
-      return new Model(
-          Pipeline.parse(required(p, PIPELINE)),
-          new Perceptron(w),
-          Double.parseDouble(required(p, THRESHOLD)));
+      return new Model(new Perceptron(w), Double.parseDouble(required(p, THRESHOLD)));
     } catch (NumberFormatException e) {
       throw new IllegalArgumentException(path + ": malformed number", e);
     }

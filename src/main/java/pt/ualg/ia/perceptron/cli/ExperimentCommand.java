@@ -7,35 +7,26 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
-import java.util.Random;
 import java.util.stream.LongStream;
-import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.data.OutputFiles;
 import pt.ualg.ia.perceptron.evaluation.Metrics;
-import pt.ualg.ia.perceptron.preprocessing.Pipeline;
 import pt.ualg.ia.perceptron.training.LossFunction;
 import pt.ualg.ia.perceptron.training.Trainer;
 import pt.ualg.ia.perceptron.training.TrainingData;
 import pt.ualg.ia.perceptron.training.TrainingResult;
 
 /**
- * Compares preprocessing pipelines and loss functions by repeated stratified hold-out: each
- * combination is trained on several random splits and the validation metrics are averaged.
+ * Compares loss functions across stratified splits and averages the validation metrics.
  *
- * <p>Besides the validation set perturbed with the reference intensity, accuracy is also measured
- * on a mildly perturbed copy (intensity {@value #MILD_INTENSITY}), closer to the "small" noise and
- * transformations announced for the evaluation set.
+ * <p>Also measures accuracy under mild perturbations, closer to the small noise and transformations
+ * announced for the evaluation set.
  */
 final class ExperimentCommand implements Command {
 
-  /** Intensity of the mild perturbations of the additional validation set. */
-  static final double MILD_INTENSITY = 0.5;
-
   private static final String USAGE =
       """
-      experiment compare pipelines and losses over several random splits
-        --pipelines LIST         pipelines separated by ';' (default none;shape-grid)
+      experiment compare loss functions over several random splits
         --losses LIST            losses separated by ';' (default cross-entropy)
         --splits N               random splits per combination (default 5)
         --output PATH            results table (default reports/experiments.csv)
@@ -59,7 +50,6 @@ final class ExperimentCommand implements Command {
 
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
-    final String[] pipelines = args.string("pipelines", "none;shape-grid").split(";");
     final String[] losses = args.string("losses", "cross-entropy").split(";");
     int splits = args.integer("splits", 5);
     Path output = args.path("output", "reports/experiments.csv");
@@ -73,21 +63,18 @@ final class ExperimentCommand implements Command {
     OutputFiles.prepare(output);
     try (BufferedWriter w = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
       String header =
-          "pipeline,loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch";
+          "loss,validation_mse,augmented_accuracy,original_accuracy,mild_accuracy,best_epoch";
       w.write(header + "\n");
       out.println(header);
-      for (String pipelineSpec : pipelines) {
-        for (String lossId : losses) {
-          String row = evaluate(all, base, Pipeline.parse(pipelineSpec), lossId, splits);
-          w.write(row + "\n");
-          out.println(row);
-        }
+      for (String lossId : losses) {
+        String row = evaluate(all, base, lossId, splits);
+        w.write(row + "\n");
+        out.println(row);
       }
     }
   }
 
-  private static String evaluate(
-      Dataset all, TrainingOptions base, Pipeline pipeline, String lossId, int splits) {
+  private static String evaluate(Dataset all, TrainingOptions base, String lossId, int splits) {
     LossFunction loss = LossFunction.fromId(lossId);
     TrainingOptions options =
         new TrainingOptions(
@@ -95,7 +82,6 @@ final class ExperimentCommand implements Command {
             base.labels(),
             base.config().toBuilder().loss(loss).build(),
             base.augmenter(),
-            pipeline,
             base.trainFraction(),
             base.splitSeed(),
             base.monitorCopies());
@@ -113,8 +99,7 @@ final class ExperimentCommand implements Command {
     }
     return String.format(
         Locale.ROOT,
-        "%s,%s,%.5f,%.4f,%.4f,%.4f,%.1f",
-        pipeline.toString().replace(',', '+'),
+        "%s,%.5f,%.4f,%.4f,%.4f,%.1f",
         loss.id(),
         mean[0],
         mean[1],
@@ -128,17 +113,11 @@ final class ExperimentCommand implements Command {
     Dataset.Split split = options.split(all, seed);
     TrainingData data = options.trainingData(split, seed);
     TrainingResult r = trainer.train(data, seed);
-    Dataset original = options.pipeline().apply(split.validation());
-    Dataset mild =
-        options
-            .pipeline()
-            .apply(
-                new RandomAugmenter(MILD_INTENSITY, MILD_INTENSITY)
-                    .expand(split.validation(), options.monitorCopies(), new Random(seed)));
+    Dataset mild = options.mildValidation(split.validation(), seed);
     return new double[] {
       r.validationMse(),
       Metrics.confusion(r.perceptron(), data.validationMonitor(), 0.5).accuracy(),
-      Metrics.confusion(r.perceptron(), original, 0.5).accuracy(),
+      Metrics.confusion(r.perceptron(), split.validation(), 0.5).accuracy(),
       Metrics.confusion(r.perceptron(), mild, 0.5).accuracy(),
       r.history().bestEpoch()
     };

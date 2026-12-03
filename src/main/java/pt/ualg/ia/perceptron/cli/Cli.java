@@ -24,6 +24,7 @@ public final class Cli {
           new PredictCommand(),
           new EvaluateCommand(),
           new ExperimentCommand(),
+          new SearchCommand(System::nanoTime),
           new PreviewCommand());
 
   /**

@@ -4,20 +4,20 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 import pt.ualg.ia.perceptron.augmentation.Augmenter;
 import pt.ualg.ia.perceptron.data.Dataset;
 import pt.ualg.ia.perceptron.data.Shuffling;
 import pt.ualg.ia.perceptron.evaluation.Metrics;
 import pt.ualg.ia.perceptron.model.Perceptron;
-import pt.ualg.ia.perceptron.preprocessing.Pipeline;
 
 /**
  * Trains a perceptron by mini-batch gradient descent with momentum and early stopping.
  *
  * <p>Every epoch draws {@link TrainingConfig#augmentedCopies()} new augmented copies of each
- * training image, preprocesses them, shuffles the result and performs one pass over it. After each
- * epoch the MSE is measured on the monitoring sets; the weights with the lowest validation MSE are
- * kept, and training stops after {@link TrainingConfig#patience()} epochs without improvement.
+ * training image, shuffles the result and performs one pass over it. After each epoch the MSE is
+ * measured on the monitoring sets; the weights with the lowest validation MSE are kept, and
+ * training stops after {@link TrainingConfig#patience()} epochs without improvement.
  *
  * <p>Instances are immutable and may be shared between threads.
  */
@@ -25,19 +25,16 @@ public final class Trainer {
 
   private final TrainingConfig config;
   private final Augmenter augmenter;
-  private final Pipeline pipeline;
 
   /**
    * Creates a trainer.
    *
    * @param config hyperparameters
    * @param augmenter augmentation applied to the training images every epoch
-   * @param pipeline preprocessing applied after augmentation
    */
-  public Trainer(TrainingConfig config, Augmenter augmenter, Pipeline pipeline) {
+  public Trainer(TrainingConfig config, Augmenter augmenter) {
     this.config = config;
     this.augmenter = augmenter;
-    this.pipeline = pipeline;
   }
 
   /**
@@ -50,15 +47,6 @@ public final class Trainer {
   }
 
   /**
-   * Returns the preprocessing pipeline.
-   *
-   * @return pipeline
-   */
-  public Pipeline pipeline() {
-    return pipeline;
-  }
-
-  /**
    * Runs one training.
    *
    * @param data training examples and monitoring sets
@@ -66,13 +54,28 @@ public final class Trainer {
    * @return perceptron of the best epoch and the MSE history
    */
   public TrainingResult train(TrainingData data, long seed) {
+    return train(data, seed, () -> true);
+  }
+
+  /**
+   * Trains until the configured limit, early stopping, or the end of the external budget.
+   *
+   * @param data training and validation examples
+   * @param seed random seed for the run
+   * @param permitted true while the caller permits starting another epoch
+   * @return best available weights and the history of completed epochs
+   */
+  public TrainingResult train(TrainingData data, long seed, BooleanSupplier permitted) {
     Random rng = new Random(seed);
-    int inputs = data.validationMonitor().input(0).length;
+    int inputs = data.training().inputSize();
     double[] w = new double[inputs + 1];
     for (int j = 0; j < w.length; j++) {
       w[j] = config.initScale() * (2 * rng.nextDouble() - 1);
     }
     double[] velocity = new double[w.length];
+    double[] averaged = config.averaging() == 0 ? w : w.clone();
+    double[] input = new double[inputs];
+    double[] gradient = new double[w.length];
     double[] best = w.clone();
     List<Double> trainMse = new ArrayList<>();
     List<Double> validationMse = new ArrayList<>();
@@ -81,18 +84,19 @@ public final class Trainer {
     double bestMse = validationMse.get(0);
     int bestEpoch = 0;
     int epoch = 0;
-    while (epoch < config.maxEpochs() && epoch - bestEpoch < config.patience()) {
+    while (epoch < config.maxEpochs()
+        && epoch - bestEpoch < config.patience()
+        && permitted.getAsBoolean()) {
       epoch++;
-      Dataset epochData =
-          pipeline.apply(augmenter.expand(data.training(), config.augmentedCopies(), rng));
-      runEpoch(w, velocity, epochData, rng);
-      trainMse.add(Metrics.mse(w, data.trainingMonitor()));
-      double mse = Metrics.mse(w, data.validationMonitor());
+      Dataset epochData = augmenter.expand(data.training(), config.augmentedCopies(), rng);
+      runEpoch(w, velocity, averaged, input, gradient, epochData, rng);
+      trainMse.add(Metrics.mse(averaged, data.trainingMonitor()));
+      double mse = Metrics.mse(averaged, data.validationMonitor());
       validationMse.add(mse);
       if (mse < bestMse - config.minDelta()) {
         bestMse = mse;
         bestEpoch = epoch;
-        best = w.clone();
+        best = averaged.clone();
       }
     }
     TrainingHistory history =
@@ -100,10 +104,16 @@ public final class Trainer {
     return new TrainingResult(new Perceptron(best), history, seed);
   }
 
-  private void runEpoch(double[] w, double[] velocity, Dataset epochData, Random rng) {
+  private void runEpoch(
+      double[] w,
+      double[] velocity,
+      double[] averaged,
+      double[] input,
+      double[] gradient,
+      Dataset epochData,
+      Random rng) {
     int[] order = Shuffling.permutation(epochData.size(), rng);
-    double[] input = new double[epochData.inputSize()];
-    double[] gradient = new double[w.length];
+    double updateFraction = 1 - config.averaging();
     for (int start = 0; start < order.length; start += config.batchSize()) {
       int end = Math.min(order.length, start + config.batchSize());
       Arrays.fill(gradient, 0.0);
@@ -123,6 +133,11 @@ public final class Trainer {
         velocity[j] =
             config.momentum() * velocity[j] - config.learningRate() * (gradient[j] / size + decay);
         w[j] += velocity[j];
+      }
+      if (config.averaging() > 0) {
+        for (int j = 0; j < w.length; j++) {
+          averaged[j] += updateFraction * (w[j] - averaged[j]);
+        }
       }
     }
   }

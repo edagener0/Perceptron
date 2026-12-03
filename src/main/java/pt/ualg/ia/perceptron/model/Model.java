@@ -1,23 +1,25 @@
 package pt.ualg.ia.perceptron.model;
 
-import pt.ualg.ia.perceptron.preprocessing.Pipeline;
+import pt.ualg.ia.perceptron.image.Images;
 
 /**
- * Deployable classifier: the preprocessing applied to raw images, the trained perceptron and the
- * decision threshold.
+ * Deployable classifier over the 400 raw pixels in their original order.
  *
- * @param pipeline preprocessing applied to each raw image
  * @param perceptron trained perceptron
  * @param threshold decision threshold in (0, 1)
  */
-public record Model(Pipeline pipeline, Perceptron perceptron, double threshold) {
+public record Model(Perceptron perceptron, double threshold) {
 
   /**
-   * Creates a model after validating the threshold.
+   * Creates a model after validating the input count and threshold.
    *
-   * @throws IllegalArgumentException if the threshold is not in (0, 1)
+   * @throws IllegalArgumentException if the input count is not 400 or the threshold is outside (0,
+   *     1)
    */
   public Model {
+    if (perceptron.inputSize() != Images.SIZE) {
+      throw new IllegalArgumentException("the image model requires " + Images.SIZE + " inputs");
+    }
     if (!(threshold > 0 && threshold < 1)) {
       throw new IllegalArgumentException("threshold must be in (0, 1): " + threshold);
     }
@@ -30,7 +32,7 @@ public record Model(Pipeline pipeline, Perceptron perceptron, double threshold) 
    * @return outputs {@code g(z)} in [0, 1]
    */
   public double[] outputs(double[][] rawImages) {
-    return perceptron.outputs(pipeline.apply(rawImages));
+    return perceptron.outputs(rawImages);
   }
 
   /**
@@ -40,10 +42,9 @@ public record Model(Pipeline pipeline, Perceptron perceptron, double threshold) 
    * @return labels: 1 for digit 8 and 0 for digit 3
    */
   public int[] predict(double[][] rawImages) {
-    double[] outputs = outputs(rawImages);
-    int[] labels = new int[outputs.length];
-    for (int i = 0; i < outputs.length; i++) {
-      labels[i] = outputs[i] > threshold ? 1 : 0;
+    int[] labels = new int[rawImages.length];
+    for (int i = 0; i < labels.length; i++) {
+      labels[i] = perceptron.classify(rawImages[i], threshold);
     }
     return labels;
   }
