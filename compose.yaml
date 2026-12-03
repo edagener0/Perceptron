@@ -1,0 +1,24 @@
+services:
+  trainer:
+    build: .
+    init: true
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp
+    command:
+      - search
+      - --seconds
+      - "${TRAIN_SECONDS:-604800}"
+      - --max-runs
+      - "${MAX_RUNS:-2147483647}"
+      - --seed
+      - "${TRAIN_SEED:-1001}"
+      - --max-epochs
+      - "${TRAIN_EPOCHS:-70}"
+      - --model
+      - /results/model.properties
+    volumes:
+      - checkpoints:/results
+volumes:
+  checkpoints:

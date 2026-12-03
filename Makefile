@@ -11,6 +11,7 @@ JAVAC ?= javac
 JAVADOC ?= javadoc
 JAR ?= jar
 PYTHON ?= python3
+DOCKER ?= docker
 
 LIB := lib
 BUILD := build
@@ -35,18 +36,24 @@ ALL_SOURCES := $(MAIN_SOURCES) $(TEST_SOURCES)
 # google-java-format needs access to javac internals.
 GJF_EXPORTS := $(foreach p,api code file parser tree util,--add-exports=jdk.compiler/com.sun.tools.javac.$(p)=ALL-UNNAMED)
 
-MODEL ?= models/model-shape.properties
+MODEL ?= models/model-raw.properties
 EVAL ?= evalX.csv
 SUBMISSION ?= submission.csv
 RUNS ?= 3
 ARGS ?=
+TRAIN_SECONDS ?= 604800
+MAX_RUNS ?= 2147483647
+TRAIN_SEED ?= $(shell date +%s)
+TRAIN_EPOCHS ?= 70
+EXPORT ?= build/model-server.properties
 
 GROUP := PL1-G08
 ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
         test unit-test integration-test coverage javadoc jar verify ci \
-        train predict evaluate experiment preview figures diagram report zip clean distclean
+        train search predict evaluate experiment preview figures report zip clean distclean \
+        docker-train docker-stop docker-status docker-export docker-smoke
 
 help: ## List the available targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
@@ -129,6 +136,10 @@ ci: deps verify ## Download the tools and run every check
 train: compile ## Train the model (RUNS seeds) and save it to models/
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main train --runs $(RUNS) --model $(MODEL) $(ARGS)
 
+search: jar ## Run a bounded local hyperparameter search with an atomic checkpoint
+	$(JAVA) -jar $(APP_JAR) search --seconds $(TRAIN_SECONDS) --max-runs $(MAX_RUNS) \
+	  --seed $(TRAIN_SEED) --model "$(EXPORT)" $(ARGS)
+
 predict: compile ## Write the Kaggle submission: make predict EVAL=path/evalX.csv
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main predict --model "$(MODEL)" \
 	  --input "$(EVAL)" --output "$(SUBMISSION)"
@@ -137,21 +148,53 @@ evaluate: compile ## Accuracy of the saved model on the labelled data
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main evaluate --model $(MODEL) $(ARGS)
 
 experiment: compile ## Reproduce the experiments of the report (results in reports/experiments)
-	bash scripts/run-experiments.sh
+	JAVA="$(JAVA)" bash scripts/run-experiments.sh
 
 figures: compile ## Preview the images and their augmented variants
 	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main preview --model $(MODEL)
 
 preview: figures
 
-diagram: ## Export the draw.io class diagram to PDF
-	drawio --export --format pdf --crop --output docs/class-diagram.pdf docs/class-diagram.drawio
+docker-train: ## Start the server trainer in the background (seven-day budget by default)
+	TRAIN_SECONDS=$(TRAIN_SECONDS) MAX_RUNS=$(MAX_RUNS) TRAIN_SEED=$(TRAIN_SEED) \
+	  TRAIN_EPOCHS=$(TRAIN_EPOCHS) \
+	  $(DOCKER) compose up --build --detach trainer
+
+docker-stop: ## Stop the trainer while preserving its checkpoint volume
+	$(DOCKER) compose stop trainer
+
+docker-status: ## Show the trainer state, recent trials and validation scores
+	$(DOCKER) compose ps --all trainer
+	$(DOCKER) compose logs --tail=15 trainer
+	@mkdir -p "$(BUILD)"
+	@file="$$(mktemp "$(BUILD)/checkpoint.XXXXXX")"; trap 'rm -f -- "$$file"' EXIT; \
+	  if $(DOCKER) compose cp trainer:/results/model.properties "$$file" 2>/dev/null; then \
+	    grep '^validation\.' "$$file"; \
+	  fi
+
+docker-export: ## Download the best weights and accompanying scores to EXPORT
+	mkdir -p "$$(dirname "$(EXPORT)")"
+	@file="$$(mktemp "$(EXPORT).XXXXXX")"; trap 'rm -f -- "$$file"' EXIT; \
+	  $(DOCKER) compose cp trainer:/results/model.properties "$$file"; \
+	  grep -q '^input-format=raw-pixels-v1$$' "$$file"; \
+	  grep '^validation\.' "$$file"; \
+	  mv -- "$$file" "$(EXPORT)"
+
+docker-smoke: ## Verify that the container can train and export a checkpoint
+	@mkdir -p "$(BUILD)"
+	@file="$$(mktemp "$(BUILD)/checkpoint.XXXXXX")"; project="perceptron-smoke-$$$$"; \
+	  compose() { $(DOCKER) compose --project-name "$$project" "$$@"; }; \
+	  trap 'rm -f -- "$$file"; compose down --volumes' EXIT; \
+	  TRAIN_SECONDS=90 MAX_RUNS=1 TRAIN_EPOCHS=1 compose up --build \
+	    --abort-on-container-exit --exit-code-from trainer trainer; \
+	  COMPOSE_PROJECT_NAME="$$project" $(MAKE) docker-status; \
+	  COMPOSE_PROJECT_NAME="$$project" $(MAKE) docker-export EXPORT="$$file"
 
 report: ## Build the report PDF
 	$(PYTHON) report/generate_report.py
 
 zip: report javadoc jar ## Build the submission zip (report, code, tests, javadoc, model)
-	$(PYTHON) scripts/package_submission.py --javadoc $(BUILD)/javadoc --jar $(APP_JAR)
+	PYTHON="$(PYTHON)" bash scripts/package-submission.sh "$(ZIP_NAME)" "$(APP_JAR)" "$(BUILD)/javadoc"
 
 clean: ## Remove build outputs
 	rm -rf $(BUILD) $(ZIP_NAME)

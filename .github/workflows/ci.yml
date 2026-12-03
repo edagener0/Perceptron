@@ -64,6 +64,9 @@ jobs:
 
       - name: Smoke test of the saved model
         run: java -jar build/perceptron.jar evaluate --copies 2
+      - name: Train and export a model in Docker
+        if: matrix.java == '21'
+        run: make docker-smoke
 
       - name: Upload coverage report
         if: always() && matrix.java == '21'

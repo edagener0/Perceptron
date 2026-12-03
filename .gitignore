@@ -24,3 +24,5 @@ report/relatorio.pdf
 report/*.log
 *.zip
 submission.csv
+reports/figures/
+models/model-search.properties

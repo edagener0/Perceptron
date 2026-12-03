@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!Makefile
+!src/
+!src/**
+!data/
+!data/dataset.csv
+!data/labels.csv
