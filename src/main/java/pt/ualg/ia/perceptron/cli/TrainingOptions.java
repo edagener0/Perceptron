@@ -46,8 +46,9 @@ record TrainingOptions(
       """
         --data PATH              training images (default data/dataset.csv)
         --labels PATH            training labels (default data/labels.csv)
-        --loss NAME              mse or cross-entropy (default mse)
-        --learning-rate X        step size (default 0.055 for mse or 0.006 for cross-entropy)
+        --loss NAME              smooth-accuracy, mse or cross-entropy (default smooth-accuracy)
+        --learning-rate X        step size (default 0.03 for smooth-accuracy, 0.055 for mse or
+                                 0.006 for cross-entropy)
         --momentum X             momentum in [0, 1) (default 0.9)
         --averaging X            retention of the moving weight average in [0, 1) (default 0.99)
         --l2 X                   weight decay (default 0.0003)
@@ -70,7 +71,7 @@ record TrainingOptions(
    * @return options
    */
   static TrainingOptions from(Arguments args) {
-    return from(args, LossFunction.MSE);
+    return from(args, LossFunction.SMOOTH_ACCURACY);
   }
 
   /**
@@ -82,7 +83,12 @@ record TrainingOptions(
    */
   static TrainingOptions from(Arguments args, LossFunction defaultLoss) {
     LossFunction loss = LossFunction.fromId(args.string("loss", defaultLoss.id()));
-    double learningRate = loss == LossFunction.MSE ? 0.055 : 0.006;
+    double learningRate =
+        switch (loss) {
+          case SMOOTH_ACCURACY -> 0.03;
+          case MSE -> 0.055;
+          case CROSS_ENTROPY -> 0.006;
+        };
     TrainingConfig defaults =
         TrainingConfig.builder()
             .learningRate(learningRate)

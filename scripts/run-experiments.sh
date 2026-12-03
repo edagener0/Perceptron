@@ -72,5 +72,17 @@ cross_validation() {
   cross_validation shift 201 5 --loss cross-entropy --augment-profile shift-focused
   cross_validation mixed 202 10 --loss cross-entropy
   cross_validation mse 202 10 --loss mse --learning-rate 0.055
+  cross_validation smooth-accuracy 201 5 --loss smooth-accuracy --learning-rate 0.03
+  cross_validation smooth-accuracy 202 10 --loss smooth-accuracy --learning-rate 0.03
 } > "$work/cross-validation.csv"
-mv -- "$work/"{raw,paired-stress,perturbations,cross-validation}.csv "$output/"
+
+# Squared error against the smooth accuracy loss on four fold assignments.
+{
+  printf 'profile,split_seed,folds,fold,original_correct,original_count,original_accuracy,mild_correct,mild_count,mild_accuracy,standard_correct,standard_count,standard_accuracy\n'
+  for seed in 201 202 203 204; do
+    cross_validation mse "$seed" 5 --loss mse --learning-rate 0.055 | grep ',total,'
+    cross_validation smooth-accuracy "$seed" 5 --loss smooth-accuracy --learning-rate 0.03 \
+      | grep ',total,'
+  done
+} > "$work/loss-comparison.csv"
+mv -- "$work/"{raw,paired-stress,perturbations,cross-validation,loss-comparison}.csv "$output/"

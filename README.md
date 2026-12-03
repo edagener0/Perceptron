@@ -41,8 +41,9 @@ O resultado é `submission.csv`, com cabeçalho `id,label`, IDs a começar em 0 
 
 ## Como medimos e treinamos
 
-A divisão é feita nos originais, antes de criar variantes. O treino usa perda quadrática, mini-lotes,
-momentum, regularização L2 e uma média móvel dos pesos. Em cada época são criadas quatro variantes
+A divisão é feita nos originais, antes de criar variantes. O treino usa uma aproximação suave do
+erro de classificação (`smooth-accuracy`), mini-lotes, momentum, regularização L2 e uma média móvel
+dos pesos. Em cada época são criadas quatro variantes
 por original de treino. A paragem antecipada usa o MSE num conjunto de validação fixo.
 O [histórico](reports/raw-history.csv) inclui o MSE de treino e validação por época. A
 [comparação](reports/experiments/raw.csv) usa os mesmos cinco conjuntos de validação para todos os
@@ -60,11 +61,11 @@ de usar intensidade padrão. O parâmetro `--augment-profile fixed` reproduz o p
 | Reforço de deslocamento | 97,20% | 94,44% | 88,76% |
 | Mistura com perda MSE | 97,70% | 94,81% | 89,14% |
 
-O modelo guardado usa a mistura com perda quadrática e taxa de aprendizagem 0,055. No ensaio com
-cinco grupos de teste disjuntos, melhorou nos três cenários face à entropia cruzada. Com dez grupos,
-a diferença no cenário leve foi de duas previsões em 11 000. Na auditoria de perturbações
-combinadas da divisão do modelo guardado, a perda quadrática cometeu quatro erros adicionais
-em 2 400 cópias.
+O modelo guardado usa a mistura de intensidades com a perda `smooth-accuracy` e taxa de
+aprendizagem 0,03. Esta perda vale `g(-k·s·z)`, com `s = 2t - 1` e `k = 4`: aproxima-se de 1 quando a
+decisão está errada e de 0 quando está certa, pelo que otimiza diretamente a exatidão. As imagens
+já classificadas com margem deixam de influenciar os pesos, que se concentram nas imagens perto da
+fronteira de decisão. A perda quadrática (`--loss mse`, taxa 0,055) continua disponível.
 Testámos também um classificador RBF sobre os mesmos píxeis como diagnóstico. Atingiu 98,48%
 sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue conserva a unidade
 sigmoide única pedida no enunciado.
@@ -87,6 +88,17 @@ incluem 1 000 originais e 11 000 exemplos em cada intensidade, contando os origi
 | 5 | Quadrática | 97,00% | 94,47% | 87,76% |
 | 10 | Entropia cruzada | 96,90% | 94,66% | 87,87% |
 | 10 | Quadrática | 97,20% | 94,65% | 87,92% |
+| 5 | `smooth-accuracy` | 97,00% | 94,66% | 87,97% |
+| 10 | `smooth-accuracy` | 97,10% | 94,68% | 88,05% |
+
+A [comparação entre perdas](reports/experiments/loss-comparison.csv) repete o ensaio de cinco
+grupos com quatro atribuições de grupos (sementes 201 a 204). A perda `smooth-accuracy` ficou à
+frente da quadrática nas quatro, nas perturbações leves e nas padrão.
+
+| Perda, média de quatro atribuições | Originais | Perturbações leves | Perturbações padrão |
+| --- | ---: | ---: | ---: |
+| Quadrática | 96,95% | 94,47% | 87,70% |
+| `smooth-accuracy` | 96,95% | 94,63% | 87,88% |
 
 ```bash
 make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'
