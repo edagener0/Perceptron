@@ -12,6 +12,7 @@ import pt.ualg.ia.perceptron.data.StratifiedFolds;
 import pt.ualg.ia.perceptron.evaluation.ConfusionMatrix;
 import pt.ualg.ia.perceptron.evaluation.Metrics;
 import pt.ualg.ia.perceptron.model.Perceptron;
+import pt.ualg.ia.perceptron.training.MultiStartTrainer;
 import pt.ualg.ia.perceptron.training.TrainingData;
 
 /** Tests every original once, with separate images for training, early stopping and scoring. */
@@ -21,6 +22,7 @@ final class CrossValidationCommand implements Command {
       """
       cross-validate  print accuracy over disjoint test folds with internal early stopping
         --folds N                number of test folds (default 5)
+        --runs N                 training seeds per fold (default 1)
         --train-fraction and --split-seed apply to the internal split and fold assignment.
       """
           + TrainingOptions.USAGE;
@@ -43,14 +45,18 @@ final class CrossValidationCommand implements Command {
   @Override
   public void run(Arguments args, PrintStream out) throws IOException {
     int count = args.integer("folds", 5);
+    int runs = args.integer("runs", 1);
     TrainingOptions options = TrainingOptions.from(args);
     args.rejectUnused();
+    if (runs < 1) {
+      throw new IllegalArgumentException("--runs must be positive");
+    }
     StratifiedFolds folds =
         new StratifiedFolds(options.loadDataset(), count, new Random(options.splitSeed()));
     List<Score> scores =
         IntStream.range(0, count)
             .parallel()
-            .mapToObj(i -> evaluate(options, folds.split(i), i))
+            .mapToObj(i -> evaluate(options, folds.split(i), i, runs))
             .toList();
     out.println(
         "fold,original_correct,original_count,original_accuracy,"
@@ -61,14 +67,15 @@ final class CrossValidationCommand implements Command {
     out.println("total," + scores.stream().reduce(Score::plus).orElseThrow().csv());
   }
 
-  private static Score evaluate(TrainingOptions options, Dataset.Split outer, int fold) {
+  private static Score evaluate(TrainingOptions options, Dataset.Split outer, int fold, int runs) {
     long seed = options.splitSeed() + fold;
     Dataset.Split inner = options.split(outer.training(), seed);
     if (inner.training().size() == 0 || inner.validation().size() == 0) {
       throw new IllegalArgumentException("the inner split needs training and validation images");
     }
     TrainingData data = options.trainingData(inner, seed);
-    Perceptron model = options.trainer().train(data, seed).perceptron();
+    Perceptron model =
+        new MultiStartTrainer(options.trainer()).trainAll(data, seed, runs).getFirst().perceptron();
     Dataset test = outer.validation();
     Dataset mild = options.mildValidation(test, seed);
     Dataset standard =

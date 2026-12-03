@@ -92,6 +92,26 @@ incluem 1 000 originais e 11 000 exemplos em cada intensidade, contando os origi
 make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'
 ```
 
+Com `--runs 3`, a validação repete o treino com três sementes em cada grupo e escolhe os pesos
+pelo MSE da validação interna, tal como o treino de entrega. Isto permite testar o efeito de
+repetir o treino sobre as mesmas imagens de teste. Os [resultados das repetições por grupo](reports/experiments/cross-validation-runs.csv)
+usam a semente de divisão 202 e uma fração interna de treino de 0,9.
+
+| Sementes por grupo | Originais | Perturbações leves | Perturbações padrão |
+| ---: | ---: | ---: | ---: |
+| 1 | 97,20% | 94,65% | 87,92% |
+| 3 | 97,20% | 94,66% | 87,86% |
+| 7 | 97,10% | 94,75% | 87,83% |
+
+```bash
+make cross-validate ARGS='--split-seed 202 --folds 10 --train-fraction 0.9 --runs 3'
+```
+
+Testámos também escolher o limiar na validação interna, entre 0,30 e 0,70. O limiar fixo de
+0,50 acertou 9 671 de 11 000 exemplos à intensidade padrão no ensaio de dez grupos. A escolha
+do limiar pela exatidão sob perturbações leves acertou 9 644 nesse mesmo teste. A configuração
+de entrega usa o limiar 0,50.
+
 ### Robustez por perturbação
 
 `make stress ARGS='--copies 12'` compara o modelo guardado nos 200 originais reservados e em

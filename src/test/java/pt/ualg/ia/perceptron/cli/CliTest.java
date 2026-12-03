@@ -334,7 +334,7 @@ class CliTest {
 
   @Test
   void crossValidationTestsEachOriginalAndAllRequestedCopies() {
-    assertEquals(Cli.OK, crossValidate("0.8"));
+    assertEquals(Cli.OK, crossValidate("0.8", "--runs", "2"));
     List<String> rows = out().lines().toList();
     assertEquals(5, rows.size());
     String[] total = rows.getLast().split(",");
@@ -351,20 +351,30 @@ class CliTest {
     assertTrue(err().contains("the inner split needs training and validation images"));
   }
 
-  private int crossValidate(String fraction) {
-    return run(
-        "cross-validate",
-        "--data",
-        data.toString(),
-        "--labels",
-        labels.toString(),
-        "--folds",
-        "3",
-        "--train-fraction",
-        fraction,
-        "--monitor-copies",
-        "2",
-        "--max-epochs",
-        "1");
+  @Test
+  void crossValidationRejectsAnInvalidRunCount() {
+    assertEquals(Cli.USAGE_ERROR, crossValidate("0.8", "--runs", "0"));
+    assertTrue(err().contains("--runs must be positive"));
+  }
+
+  private int crossValidate(String fraction, String... extra) {
+    var arguments =
+        new ArrayList<>(
+            List.of(
+                "cross-validate",
+                "--data",
+                data.toString(),
+                "--labels",
+                labels.toString(),
+                "--folds",
+                "3",
+                "--train-fraction",
+                fraction,
+                "--monitor-copies",
+                "2",
+                "--max-epochs",
+                "1"));
+    arguments.addAll(List.of(extra));
+    return run(arguments.toArray(String[]::new));
   }
 }

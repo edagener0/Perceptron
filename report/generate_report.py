@@ -152,6 +152,11 @@ def generate() -> None:
     runs = rows("reports/raw-runs.csv")
     comparison = rows("reports/experiments/raw.csv")
     cross_validation = rows("reports/experiments/cross-validation.csv")
+    repeated = {
+        row["runs"]: row
+        for row in rows("reports/experiments/cross-validation-runs.csv")
+        if row["fold"] == "total"
+    }
     stress = rows("reports/experiments/perturbations.csv")
     paired_stress = rows("reports/experiments/paired-stress.csv")
     model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
@@ -378,6 +383,13 @@ def generate() -> None:
         paragraph(
             "<font name='Courier'>make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'</font>"
         ),
+        paragraph(
+            "A opção <font name='Courier'>--runs</font> testa várias sementes em cada grupo e "
+            "escolhe a de menor MSE interno. Com uma, três e sete sementes no ensaio de dez grupos, "
+            "os totais nas perturbações leves foram "
+            f"{repeated['1']['mild_correct']}, {repeated['3']['mild_correct']} e "
+            f"{repeated['7']['mild_correct']} acertos em 11 000, respetivamente."
+        ),
         PageBreak(),
         paragraph("Robustez por tipo de perturbação", "heading"),
         paragraph(
@@ -428,7 +440,7 @@ def generate() -> None:
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 117 testes bem-sucedidos, com 100% de cobertura "
+            "A execução local com JUnit obteve 118 testes bem-sucedidos, com 100% de cobertura "
             "JaCoCo das 44 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
