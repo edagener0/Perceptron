@@ -63,8 +63,7 @@ de usar intensidade padrão. O parâmetro `--augment-profile fixed` reproduz o p
 
 O modelo guardado usa a mistura de intensidades com a perda `smooth-accuracy` e taxa de
 aprendizagem 0,03. Esta perda vale `g(-k·s·z)`, com `s = 2t - 1` e `k = 4`: aproxima-se de 1 quando a
-decisão está errada e de 0 quando está certa, pelo que otimiza diretamente a exatidão. As imagens
-já classificadas com margem deixam de influenciar os pesos, que se concentram nas imagens perto da
+decisão está errada e de 0 quando está certa. O gradiente dá mais peso aos exemplos perto da
 fronteira de decisão. A perda quadrática (`--loss mse`, taxa 0,055) continua disponível.
 Testámos também um classificador RBF sobre os mesmos píxeis como diagnóstico. Atingiu 98,48%
 sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue conserva a unidade
@@ -107,7 +106,7 @@ make cross-validate ARGS='--split-seed 201 --train-fraction 0.9'
 Com `--runs 3`, a validação repete o treino com três sementes em cada grupo e escolhe os pesos
 pelo MSE da validação interna, tal como o treino de entrega. Isto permite testar o efeito de
 repetir o treino sobre as mesmas imagens de teste. Os [resultados das repetições por grupo](reports/experiments/cross-validation-runs.csv)
-usam a semente de divisão 202 e uma fração interna de treino de 0,9.
+usam a perda quadrática, a semente de divisão 202 e uma fração interna de treino de 0,9.
 
 | Sementes por grupo | Originais | Perturbações leves | Perturbações padrão |
 | ---: | ---: | ---: | ---: |
@@ -116,10 +115,11 @@ usam a semente de divisão 202 e uma fração interna de treino de 0,9.
 | 7 | 97,10% | 94,75% | 87,83% |
 
 ```bash
-make cross-validate ARGS='--split-seed 202 --folds 10 --train-fraction 0.9 --runs 3'
+make cross-validate ARGS='--loss mse --split-seed 202 --folds 10 --train-fraction 0.9 --runs 3'
 ```
 
-Testámos também escolher o limiar na validação interna, entre 0,30 e 0,70. O limiar fixo de
+No ensaio com perda quadrática, testámos também escolher o limiar na validação interna, entre
+0,30 e 0,70. O limiar fixo de
 0,50 acertou 9 671 de 11 000 exemplos à intensidade padrão no ensaio de dez grupos. A escolha
 do limiar pela exatidão sob perturbações leves acertou 9 644 nesse mesmo teste. A configuração
 de entrega usa o limiar 0,50.
@@ -133,15 +133,15 @@ O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas as dire
 
 | Cenário | Exatidão | 3 → 8 | 8 → 3 |
 | --- | ---: | ---: | ---: |
-| Originais | 97,50% | 4 | 1 |
-| Rotação | 96,12% | 56 | 37 |
-| Deslocamento nos dois eixos | 90,29% | 122 | 111 |
-| Ruído isolado | 97,25% | 41 | 25 |
-| Perturbações combinadas | 87,29% | 156 | 149 |
+| Originais | 98,50% | 3 | 0 |
+| Rotação | 96,42% | 65 | 21 |
+| Deslocamento nos dois eixos | 90,71% | 130 | 93 |
+| Ruído isolado | 97,75% | 40 | 14 |
+| Perturbações combinadas | 87,46% | 172 | 129 |
 
 Para simular perturbações mais fortes, usa
 `make stress ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
-sementes 642 a 644, o modelo guardado teve 77,17% com intensidade combinada 1,5 e 66,80% com
+sementes 642 a 644, o modelo guardado teve 77,42% com intensidade combinada 1,5 e 66,70% com
 intensidade 2,0. Cada valor agrega 6 000 cópias sintéticas dos 200 originais reservados.
 
 O perfil `shift-focused` usa 60% de cópias deslocadas até 1,5 px por eixo e 40% da mistura.

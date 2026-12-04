@@ -152,6 +152,7 @@ def generate() -> None:
     runs = rows("reports/raw-runs.csv")
     comparison = rows("reports/experiments/raw.csv")
     cross_validation = rows("reports/experiments/cross-validation.csv")
+    loss_comparison = rows("reports/experiments/loss-comparison.csv")
     repeated = {
         row["runs"]: row
         for row in rows("reports/experiments/cross-validation-runs.csv")
@@ -161,7 +162,6 @@ def generate() -> None:
     paired_stress = rows("reports/experiments/paired-stress.csv")
     model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
     metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
-    selected = next(row for row in comparison if row["profile"] == "mse")
     extended = next(row for row in comparison if row["profile"] == "extended")
     best = min(runs, key=lambda row: float(row["validation_mse"]))
     best_epoch = int(best["best_epoch"])
@@ -195,6 +195,7 @@ def generate() -> None:
         "gentle": "Aumento fixo a 0,55",
         "lighter-average": "Fixo, média móvel 0,994",
         "shift": "Reforço de deslocamento",
+        "smooth-accuracy": "Mistura, perda suave",
     }
     for row in cross_validation:
         if row["fold"] == "total":
@@ -203,6 +204,11 @@ def generate() -> None:
                 *(percent(int(row[f"{kind}_correct"]) / int(row[f"{kind}_count"]))
                   for kind in ("original", "mild", "standard")),
             ])
+
+    def average_loss_score(profile: str, scenario: str) -> str:
+        results = [row for row in loss_comparison if row["profile"] == profile]
+        return percent(sum(int(row[f"{scenario}_correct"]) for row in results)
+                       / sum(int(row[f"{scenario}_count"]) for row in results))
 
     scenarios = {
         "original": "Originais",
@@ -245,9 +251,10 @@ def generate() -> None:
         paragraph(
             "Implementámos em Java um perceptrão com uma unidade sigmoide para reconhecer os "
             "dígitos manuscritos 3 e 8. O classificador usa os 400 píxeis brutos e 401 pesos "
-            "incluindo o viés. Em cinco divisões 80/20, a exatidão média foi de "
-            f"{percent(selected['mild_accuracy'])} com perturbações leves e de "
-            f"{percent(selected['augmented_accuracy'])} com perturbações padrão do gerador local."
+            "incluindo o viés. Na divisão que serviu para selecionar o modelo guardado, "
+            f"a exatidão foi {decimal(metrics['validation.original_percent'], 2)}% nos originais, "
+            f"{decimal(metrics['validation.mild_percent'], 2)}% com perturbações leves e "
+            f"{decimal(metrics['validation.standard_percent'], 2)}% à intensidade padrão."
         ),
         paragraph("Problema e dados", "subhead"),
         paragraph(
@@ -292,8 +299,8 @@ def generate() -> None:
         ),
         table([
             ["Hiperparâmetro", "Valor"],
-            ["Perda de treino e critério de seleção", "Perda quadrática e MSE de validação"],
-            ["Taxa de aprendizagem e mini-lote", "0,055 e 16 exemplos"],
+            ["Perda de treino e critério de seleção", "Perda suave e MSE de validação"],
+            ["Taxa de aprendizagem e mini-lote", "0,03 e 16 exemplos"],
             ["Momentum e regularização L2", "0,9 e 0,0003"],
             ["Retenção na média dos pesos", "0,99 por mini-lote"],
             ["Intervalo inicial dos pesos", "[-0,01, 0,01], distribuição uniforme"],
@@ -304,6 +311,11 @@ def generate() -> None:
             ["Sementes de treino", "1, 2 e 3"],
         ], [253, 226]),
         Spacer(1, 8),
+        paragraph(
+            "A perda <font name='Courier'>smooth-accuracy</font> aproxima o erro 0–1 com "
+            "a função g(-4sz), com s = 2t - 1 [7]. Os maiores ajustes concentram-se perto "
+            "da fronteira de decisão."
+        ),
         paragraph(
             "Após cada mini-lote, a média móvel retém 99% da média anterior e incorpora 1% "
             "dos pesos atuais. As métricas por época usam essa média. A paragem antecipada "
@@ -368,11 +380,12 @@ def generate() -> None:
         ),
         paragraph("Seleção da perda de treino", "subhead"),
         paragraph(
-            "Com cinco grupos, a combinação de mistura de intensidades e perda quadrática acertou "
-            "mais 3 originais, 25 exemplos com perturbações leves e 43 na intensidade padrão face "
-            "à entropia cruzada. Com dez grupos, acertou mais 3 originais e mais 5 exemplos na "
-            "intensidade padrão e teve menos 2 acertos no cenário leve. A perda quadrática foi "
-            "a escolha para a nova execução de treino na divisão 80/20."
+            "Em quatro atribuições de cinco grupos, a perda suave passou de "
+            f"{average_loss_score('mse', 'mild')} para "
+            f"{average_loss_score('smooth-accuracy', 'mild')} no cenário leve e de "
+            f"{average_loss_score('mse', 'standard')} para "
+            f"{average_loss_score('smooth-accuracy', 'standard')} no cenário padrão face à "
+            "perda quadrática. A perda suave foi escolhida para a entrega."
         ),
         paragraph(
             "Os ensaios com espelhamento, maior peso para estilos difíceis, mistura de previsões "
@@ -385,7 +398,8 @@ def generate() -> None:
         ),
         paragraph(
             "A opção <font name='Courier'>--runs</font> testa várias sementes em cada grupo e "
-            "escolhe a de menor MSE interno. Com uma, três e sete sementes no ensaio de dez grupos, "
+            "escolhe a de menor MSE interno. No ensaio anterior com perda quadrática e dez grupos, "
+            "com uma, três e sete sementes, "
             "os totais nas perturbações leves foram "
             f"{repeated['1']['mild_correct']}, {repeated['3']['mild_correct']} e "
             f"{repeated['7']['mild_correct']} acertos em 11 000, respetivamente."
@@ -406,7 +420,7 @@ def generate() -> None:
         ),
         paragraph(
             "Ao aumentar a intensidade combinada do gerador para 1,5 e 2,0, o modelo "
-            "obteve 77,17% e 66,80% respetivamente. Cada valor agrega 6 000 cópias dos "
+            "obteve 77,42% e 66,70% respetivamente. Cada valor agrega 6 000 cópias dos "
             "mesmos 200 originais. A opção <font name='Courier'>--combined-intensity</font> "
             "controla esta simulação."
         ),
@@ -440,7 +454,7 @@ def generate() -> None:
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 118 testes bem-sucedidos, com 100% de cobertura "
+            "A execução local com JUnit obteve 120 testes bem-sucedidos, com 100% de cobertura "
             "JaCoCo das 44 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
@@ -451,12 +465,10 @@ def generate() -> None:
         ),
         paragraph("Código, Javadoc e reprodução", "subhead"),
         paragraph(
-            "O pacote inclui o código Java em <font name='Courier'>src/main/java</font>, "
-            "os testes em <font name='Courier'>src/test/java</font> e a documentação em "
-            "<font name='Courier'>javadoc/index.html</font>. A compilação usa a API Java 21. "
-            "O comando <font name='Courier'>make train</font> reproduz a configuração "
-            "final. <font name='Courier'>make experiment</font> reproduz a comparação. Os "
-            "registos do treino e da validação estão em <font name='Courier'>reports/</font>."
+            "O pacote inclui código, testes e Javadoc para Java 21. "
+            "<font name='Courier'>make train</font> reproduz o treino final e "
+            "<font name='Courier'>make experiment</font> reproduz a comparação. "
+            "Os registos estão em <font name='Courier'>reports/</font>."
         ),
         paragraph(
             "<font name='Courier'>java -jar perceptron.jar predict --input evalX.csv</font>"
@@ -503,10 +515,13 @@ def generate() -> None:
             "UCI Machine Learning Repository. DOI 10.24432/C5FG8S."
         ),
         paragraph(
-            "O projeto de partida regista o uso do Claude Code (Anthropic) no código, "
-            "nos testes, nos ensaios e no relatório. A revisão usou o Codex (OpenAI) "
-            "para remover o pré-processamento, testar configurações com píxeis brutos, "
-            "implementar a exportação de checkpoints e preparar esta edição do relatório."
+            "[7] Nguyen, T. e Sanner, S. (2013). Algorithms for Direct 0–1 Loss Optimization "
+            "in Binary Classification. <i>ICML</i>, PMLR 28(3), 1085–1093."
+        ),
+        paragraph(
+            "O projeto de partida regista o uso do Claude Code (Anthropic). A revisão usou "
+            "o Codex (OpenAI) para trabalhar com píxeis brutos, testar configurações, "
+            "implementar a exportação de checkpoints e atualizar o relatório."
         ),
     ]
     document = SimpleDocTemplate(
