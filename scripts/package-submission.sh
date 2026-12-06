@@ -8,7 +8,7 @@ javadoc="$3"
 temporary="$(mktemp -d "$PWD/build/submission.XXXXXX")"
 trap 'rm -rf -- "$temporary"' EXIT
 
-group="$temporary/PL1-G08"
+group="$temporary/PL1-G05"
 mkdir -p "$group"/{models,report,reports/experiments,reports/figures,docs}
 cp -R src config scripts data "$group/"
 cp README.md Makefile Dockerfile compose.yaml .dockerignore "$group/"
@@ -22,6 +22,6 @@ cp reports/experiments/{raw,paired-stress,perturbations,cross-validation,cross-v
   "$group/reports/experiments/"
 cp -R "$javadoc" "$group/javadoc"
 cp "$jar" "$group/perceptron.jar"
-(cd "$temporary" && "${PYTHON:-python3}" -m zipfile -c delivery.zip PL1-G08)
+(cd "$temporary" && "${PYTHON:-python3}" -m zipfile -c delivery.zip PL1-G05)
 mv -- "$temporary/delivery.zip" "$output"
 printf 'Created %s\n' "$output"

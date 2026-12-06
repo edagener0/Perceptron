@@ -1,6 +1,6 @@
 # Perceptrão 3 ou 8
 
-Problema 4 de Inteligência Artificial 2026/27, Universidade do Algarve. Grupo **PL1-G08**.
+Problema 4 de Inteligência Artificial 2026/27, Universidade do Algarve. Grupo **PL1-G05**.
 
 | Número | Nome |
 | --- | --- |

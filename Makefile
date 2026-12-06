@@ -1,4 +1,4 @@
-# Perceptron 3 or 8 - IA Problem 4, group PL1-G08.
+# Perceptron 3 or 8 - IA Problem 4, group PL1-G05.
 # Run `make help` to list the targets.
 
 SHELL := /bin/bash
@@ -48,7 +48,7 @@ TRAIN_SEED ?= $(shell date +%s)
 TRAIN_EPOCHS ?= 70
 EXPORT ?= build/model-server.properties
 
-GROUP := PL1-G08
+GROUP := PL1-G05
 ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
