@@ -24,9 +24,10 @@ class TrainingConfigTest {
             .loss(LossFunction.MSE)
             .initScale(0.1)
             .averaging(0.8)
+            .warmupSteps(5)
             .build();
     assertEquals(
-        new TrainingConfig(0.2, 0.5, 0.01, 8, 10, 3, 0.001, 2, LossFunction.MSE, 0.1, 0.8), c);
+        new TrainingConfig(0.2, 0.5, 0.01, 8, 10, 3, 0.001, 2, LossFunction.MSE, 0.1, 0.8, 5), c);
     assertEquals(c, c.toBuilder().build());
   }
 
@@ -41,6 +42,7 @@ class TrainingConfigTest {
             b -> b.l2(-1),
             b -> b.l2(Double.POSITIVE_INFINITY),
             b -> b.batchSize(0),
+            b -> b.warmupSteps(-1),
             b -> b.maxEpochs(0),
             b -> b.patience(0),
             b -> b.minDelta(-1),

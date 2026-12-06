@@ -106,4 +106,33 @@ class TrainerTest {
     }
     assertThrows(IllegalArgumentException.class, () -> trainer.trainAll(data(), 1, 0));
   }
+
+  @Test
+  void warmupKeepsTheFirstUpdatesSmall() {
+    TrainingConfig base =
+        TrainingConfig.builder()
+            .learningRate(0.5)
+            .momentum(0)
+            .augmentedCopies(0)
+            .maxEpochs(1)
+            .initScale(0)
+            .build();
+    TrainingData data = data();
+    double plain = norm(new Trainer(base, Augmenter.NONE).train(data, 3).perceptron().weights());
+    double warmed =
+        norm(
+            new Trainer(base.toBuilder().warmupSteps(1000).build(), Augmenter.NONE)
+                .train(data, 3)
+                .perceptron()
+                .weights());
+    assertTrue(warmed < plain, warmed + " should be below " + plain);
+  }
+
+  private static double norm(double[] w) {
+    double sum = 0;
+    for (double v : w) {
+      sum += v * v;
+    }
+    return Math.sqrt(sum);
+  }
 }

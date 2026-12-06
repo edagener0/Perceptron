@@ -15,9 +15,10 @@ import pt.ualg.ia.perceptron.model.Perceptron;
  * Trains a perceptron by mini-batch gradient descent with momentum and early stopping.
  *
  * <p>Every epoch draws {@link TrainingConfig#augmentedCopies()} new augmented copies of each
- * training image, shuffles the result and performs one pass over it. After each epoch the MSE is
- * measured on the monitoring sets; the weights with the lowest validation MSE are kept, and
- * training stops after {@link TrainingConfig#patience()} epochs without improvement.
+ * training image, shuffles the result and performs one pass over it. The learning rate grows
+ * linearly from zero during the first {@link TrainingConfig#warmupSteps()} updates. After each
+ * epoch the MSE is measured on the monitoring sets; the weights with the lowest validation MSE are
+ * kept, and training stops after {@link TrainingConfig#patience()} epochs without improvement.
  *
  * <p>Instances are immutable and may be shared between threads.
  */
@@ -77,6 +78,7 @@ public final class Trainer {
     double[] input = new double[inputs];
     double[] gradient = new double[w.length];
     double[] best = w.clone();
+    long[] step = new long[1];
     List<Double> trainMse = new ArrayList<>();
     List<Double> validationMse = new ArrayList<>();
     trainMse.add(Metrics.mse(w, data.trainingMonitor()));
@@ -89,7 +91,7 @@ public final class Trainer {
         && permitted.getAsBoolean()) {
       epoch++;
       Dataset epochData = augmenter.expand(data.training(), config.augmentedCopies(), rng);
-      runEpoch(w, velocity, averaged, input, gradient, epochData, rng);
+      runEpoch(w, velocity, averaged, input, gradient, epochData, rng, step);
       trainMse.add(Metrics.mse(averaged, data.trainingMonitor()));
       double mse = Metrics.mse(averaged, data.validationMonitor());
       validationMse.add(mse);
@@ -111,7 +113,8 @@ public final class Trainer {
       double[] input,
       double[] gradient,
       Dataset epochData,
-      Random rng) {
+      Random rng,
+      long[] step) {
     int[] order = Shuffling.permutation(epochData.size(), rng);
     double updateFraction = 1 - config.averaging();
     for (int start = 0; start < order.length; start += config.batchSize()) {
@@ -128,10 +131,11 @@ public final class Trainer {
         }
       }
       int size = end - start;
+      double rate = config.learningRate() * warmupFactor(step[0]);
+      step[0]++;
       for (int j = 0; j < w.length; j++) {
         double decay = j == 0 ? 0.0 : config.l2() * w[j];
-        velocity[j] =
-            config.momentum() * velocity[j] - config.learningRate() * (gradient[j] / size + decay);
+        velocity[j] = config.momentum() * velocity[j] - rate * (gradient[j] / size + decay);
         w[j] += velocity[j];
       }
       if (config.averaging() > 0) {
@@ -140,6 +144,15 @@ public final class Trainer {
         }
       }
     }
+  }
+
+  /**
+   * Fraction of the learning rate used at a given update: it grows linearly during the warm-up and
+   * is 1 afterwards. Small first steps keep the sigmoid from saturating on one class before the
+   * weights have any structure.
+   */
+  private double warmupFactor(long update) {
+    return update >= config.warmupSteps() ? 1.0 : (update + 1.0) / config.warmupSteps();
   }
 
   private static double[] toArray(List<Double> values) {

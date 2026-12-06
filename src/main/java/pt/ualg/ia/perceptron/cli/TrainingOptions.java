@@ -37,6 +37,12 @@ record TrainingOptions(
 
   static final int DEFAULT_MONITOR_COPIES = 10;
 
+  /** Learning-rate warm-up, about one epoch of updates with the default settings. */
+  static final int DEFAULT_WARMUP_STEPS = 250;
+
+  /** Fraction of each class used for training when a command does not choose another default. */
+  static final double DEFAULT_TRAIN_FRACTION = 0.8;
+
   private static final double DEFAULT_GEOMETRY = 0.82;
   private static final double DEFAULT_NOISE = 0.75;
   private static final RandomAugmenter MILD_VALIDATION = new RandomAugmenter(0.5, 0.5);
@@ -51,6 +57,7 @@ record TrainingOptions(
                                  0.006 for cross-entropy)
         --momentum X             momentum in [0, 1) (default 0.9)
         --averaging X            retention of the moving weight average in [0, 1) (default 0.99)
+        --warmup N               updates of linear learning-rate warm-up (default 250)
         --l2 X                   weight decay (default 0.0003)
         --batch-size N           examples per update (default 16)
         --max-epochs N           maximum epochs (default 70)
@@ -82,6 +89,19 @@ record TrainingOptions(
    * @return options
    */
   static TrainingOptions from(Arguments args, LossFunction defaultLoss) {
+    return from(args, defaultLoss, DEFAULT_TRAIN_FRACTION);
+  }
+
+  /**
+   * Reads shared options with the caller's default training loss and training fraction.
+   *
+   * @param args parsed command line
+   * @param defaultLoss loss used when {@code --loss} is absent
+   * @param defaultTrainFraction fraction used when {@code --train-fraction} is absent
+   * @return options
+   */
+  static TrainingOptions from(
+      Arguments args, LossFunction defaultLoss, double defaultTrainFraction) {
     LossFunction loss = LossFunction.fromId(args.string("loss", defaultLoss.id()));
     double learningRate =
         switch (loss) {
@@ -93,6 +113,7 @@ record TrainingOptions(
         TrainingConfig.builder()
             .learningRate(learningRate)
             .averaging(0.99)
+            .warmupSteps(DEFAULT_WARMUP_STEPS)
             .l2(0.0003)
             .maxEpochs(70)
             .patience(15)
@@ -104,6 +125,7 @@ record TrainingOptions(
             .learningRate(args.decimal("learning-rate", defaults.learningRate()))
             .momentum(args.decimal("momentum", defaults.momentum()))
             .averaging(args.decimal("averaging", defaults.averaging()))
+            .warmupSteps(args.integer("warmup", defaults.warmupSteps()))
             .l2(args.decimal("l2", defaults.l2()))
             .batchSize(args.integer("batch-size", defaults.batchSize()))
             .maxEpochs(args.integer("max-epochs", defaults.maxEpochs()))
@@ -126,7 +148,7 @@ record TrainingOptions(
         args.path("labels", "data/labels.csv"),
         config,
         augmenter,
-        args.decimal("train-fraction", 0.8),
+        args.decimal("train-fraction", defaultTrainFraction),
         args.integer("split-seed", 42),
         args.integer("monitor-copies", DEFAULT_MONITOR_COPIES));
   }
@@ -173,6 +195,17 @@ record TrainingOptions(
    */
   Dataset mildValidation(Dataset heldOut, long seed) {
     return MILD_VALIDATION.expand(heldOut, monitorCopies, new Random(seed));
+  }
+
+  /**
+   * Generates the fixed standard validation variants using only held-out originals.
+   *
+   * @param heldOut original validation images
+   * @param seed seed of the validation augmentation
+   * @return originals and copies perturbed with the standard intensity
+   */
+  Dataset standardValidation(Dataset heldOut, long seed) {
+    return RandomAugmenter.standard().expand(heldOut, monitorCopies, new Random(seed));
   }
 
   /**

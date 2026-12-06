@@ -15,6 +15,7 @@ package pt.ualg.ia.perceptron.training;
  * @param loss loss function minimised
  * @param initScale weights are initialised uniformly in {@code [-initScale, initScale]}
  * @param averaging fraction of the previous moving average retained after a mini-batch
+ * @param warmupSteps updates over which the learning rate grows linearly to its full value
  */
 public record TrainingConfig(
     double learningRate,
@@ -27,7 +28,8 @@ public record TrainingConfig(
     int augmentedCopies,
     LossFunction loss,
     double initScale,
-    double averaging) {
+    double averaging,
+    int warmupSteps) {
 
   /**
    * Creates a configuration after validating every hyperparameter.
@@ -46,6 +48,7 @@ public record TrainingConfig(
     require(loss != null, "loss is required");
     require(initScale >= 0 && Double.isFinite(initScale), "initScale must be >= 0");
     require(averaging >= 0 && averaging < 1, "averaging must be in [0, 1)");
+    require(warmupSteps >= 0, "warmupSteps must be >= 0");
   }
 
   /**
@@ -74,7 +77,8 @@ public record TrainingConfig(
         .augmentedCopies(augmentedCopies)
         .loss(loss)
         .initScale(initScale)
-        .averaging(averaging);
+        .averaging(averaging)
+        .warmupSteps(warmupSteps);
   }
 
   private static void require(boolean condition, String message) {
@@ -96,6 +100,7 @@ public record TrainingConfig(
     private LossFunction loss = LossFunction.CROSS_ENTROPY;
     private double initScale = 0.01;
     private double averaging;
+    private int warmupSteps;
 
     private Builder() {}
 
@@ -221,6 +226,17 @@ public record TrainingConfig(
     }
 
     /**
+     * Sets the learning-rate warm-up.
+     *
+     * @param value updates over which the learning rate grows linearly, 0 for none
+     * @return this builder
+     */
+    public Builder warmupSteps(int value) {
+      warmupSteps = value;
+      return this;
+    }
+
+    /**
      * Builds the configuration.
      *
      * @return validated configuration
@@ -237,7 +253,8 @@ public record TrainingConfig(
           augmentedCopies,
           loss,
           initScale,
-          averaging);
+          averaging,
+          warmupSteps);
     }
   }
 }
