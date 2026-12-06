@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.util.Random;
+import pt.ualg.ia.perceptron.augmentation.Perturbation;
 import pt.ualg.ia.perceptron.augmentation.RandomAugmenter;
 import pt.ualg.ia.perceptron.data.CsvFiles;
 import pt.ualg.ia.perceptron.data.Dataset;
@@ -11,12 +12,15 @@ import pt.ualg.ia.perceptron.data.ImageGridWriter;
 import pt.ualg.ia.perceptron.model.ModelFile;
 import pt.ualg.ia.perceptron.model.Perceptron;
 
-/** Writes PNG figures of original and augmented digits and of the weights. */
+/**
+ * Writes PNG figures of original and augmented digits, of each kind of perturbation and of the
+ * weights.
+ */
 final class PreviewCommand implements Command {
 
   private static final String USAGE =
       """
-      preview    write PNG figures of the digits, augmented samples and weights
+      preview    write PNG figures of the digits, augmented samples, perturbations and weights
         --data PATH              images (default data/dataset.csv)
         --labels PATH            labels (default data/labels.csv)
         --model PATH             model whose weights are drawn (default models/model-raw.properties)
@@ -26,6 +30,7 @@ final class PreviewCommand implements Command {
 
   private static final int COLUMNS = 12;
   private static final int ZOOM = 4;
+  private static final int PERTURBATION_COLUMNS = 8;
 
   /** Creates the command. */
   PreviewCommand() {
@@ -59,10 +64,28 @@ final class PreviewCommand implements Command {
     }
     ImageGridWriter.writePng(dir.resolve("original.png"), sample, COLUMNS, ZOOM);
     ImageGridWriter.writePng(dir.resolve("augmented.png"), augmented, COLUMNS, ZOOM);
+    writePerturbations(dir.resolve("perturbations.png"), sample, rng);
     if (model.toFile().isFile()) {
       writeWeights(dir.resolve("weights.png"), ModelFile.load(model).perceptron());
     }
     out.println("figures saved to " + dir);
+  }
+
+  /**
+   * Draws one row per perturbation: the first {@value #PERTURBATION_COLUMNS} sampled digits, then
+   * the same digits after each kind of perturbation, in the order of {@link Perturbation}.
+   */
+  private static void writePerturbations(Path path, double[][] sample, Random rng)
+      throws IOException {
+    Perturbation[] kinds = Perturbation.values();
+    double[][] grid = new double[(kinds.length + 1) * PERTURBATION_COLUMNS][];
+    System.arraycopy(sample, 0, grid, 0, PERTURBATION_COLUMNS);
+    for (int c = 0; c < PERTURBATION_COLUMNS; c++) {
+      for (int k = 0; k < kinds.length; k++) {
+        grid[(k + 1) * PERTURBATION_COLUMNS + c] = kinds[k].augment(sample[c], rng);
+      }
+    }
+    ImageGridWriter.writePng(path, grid, PERTURBATION_COLUMNS, ZOOM);
   }
 
   /** Draws the input weights rescaled to [0, 1]: dark favours digit 3, bright favours digit 8. */

@@ -208,6 +208,7 @@ class CliTest {
     };
     assertEquals(Cli.OK, run(preview));
     assertTrue(Files.isRegularFile(figures.resolve("original.png")));
+    assertTrue(Files.isRegularFile(figures.resolve("perturbations.png")));
     assertTrue(Files.isRegularFile(figures.resolve("augmented.png")));
     assertFalse(Files.exists(figures.resolve("weights.png")));
     assertEquals(Cli.OK, train(dir.resolve("model.properties")));
