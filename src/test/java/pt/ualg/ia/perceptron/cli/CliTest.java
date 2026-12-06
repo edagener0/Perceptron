@@ -70,7 +70,7 @@ class CliTest {
         dir.resolve("history.csv").toString(),
         "--runs-report",
         dir.resolve("runs.csv").toString(),
-        "--runs",
+        "--members",
         "2",
         "--max-epochs",
         "3",
@@ -117,7 +117,8 @@ class CliTest {
     assertTrue(Files.isRegularFile(model));
     assertEquals(5, Files.readAllLines(dir.resolve("history.csv")).size());
     assertEquals(3, Files.readAllLines(dir.resolve("runs.csv")).size());
-    assertTrue(out().contains("best of 2 runs"));
+    assertTrue(out().contains("2 members"));
+    assertTrue(out().contains("no holdout"));
 
     Path submission = dir.resolve("submission.csv");
     assertEquals(
@@ -243,7 +244,7 @@ class CliTest {
             dir.resolve("shift-history.csv").toString(),
             "--runs-report",
             dir.resolve("shift-runs.csv").toString(),
-            "--runs",
+            "--members",
             "1",
             "--max-epochs",
             "2",
@@ -354,7 +355,56 @@ class CliTest {
   @Test
   void crossValidationRejectsAnInvalidRunCount() {
     assertEquals(Cli.USAGE_ERROR, crossValidate("0.8", "--runs", "0"));
-    assertTrue(err().contains("--runs must be positive"));
+    assertTrue(err().contains("--runs and --members must be positive"));
+    assertEquals(Cli.USAGE_ERROR, crossValidate("0.8", "--members", "0"));
+    assertEquals(Cli.USAGE_ERROR, crossValidate("0.8", "--runs", "2", "--members", "2"));
+    assertTrue(err().contains("choose either --runs or --members"));
+  }
+
+  @Test
+  void crossValidationAveragesMembers() {
+    assertEquals(Cli.OK, crossValidate("0.8", "--members", "2"));
+    String[] total = out().lines().toList().getLast().split(",");
+    assertEquals("total", total[0]);
+    assertEquals("30", total[2]);
+  }
+
+  @Test
+  void trainsWithHoldoutAndMeasuresIt() throws IOException {
+    Path model = dir.resolve("holdout.properties");
+    assertEquals(
+        Cli.OK,
+        run(
+            "train",
+            "--data",
+            data.toString(),
+            "--labels",
+            labels.toString(),
+            "--model",
+            model.toString(),
+            "--history",
+            dir.resolve("h.csv").toString(),
+            "--runs-report",
+            dir.resolve("r.csv").toString(),
+            "--members",
+            "2",
+            "--holdout",
+            "0.2",
+            "--max-epochs",
+            "2",
+            "--copies",
+            "0",
+            "--monitor-copies",
+            "1"));
+    assertTrue(out().contains("holdout of 6 originals"));
+    assertTrue(Files.readString(model).contains("validation.original_percent="));
+  }
+
+  @Test
+  void trainRejectsInvalidHoldouts() {
+    assertEquals(Cli.USAGE_ERROR, run("train", "--holdout", "1"));
+    assertEquals(Cli.USAGE_ERROR, run("train", "--holdout", "-0.1"));
+    assertTrue(err().contains("--holdout must be in [0, 1)"));
   }
 
   private int crossValidate(String fraction, String... extra) {

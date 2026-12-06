@@ -39,7 +39,8 @@ GJF_EXPORTS := $(foreach p,api code file parser tree util,--add-exports=jdk.comp
 MODEL ?= models/model-raw.properties
 EVAL ?= evalX.csv
 SUBMISSION ?= submission.csv
-RUNS ?= 3
+MEMBERS ?= 64
+HOLDOUT_MODEL ?= models/model-holdout.properties
 ARGS ?=
 TRAIN_SECONDS ?= 604800
 MAX_RUNS ?= 2147483647
@@ -52,7 +53,7 @@ ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
         test unit-test integration-test coverage javadoc jar verify ci \
-        train search predict evaluate stress experiment cross-validate preview figures report zip clean distclean \
+        train train-holdout search predict evaluate stress experiment cross-validate preview figures report zip clean distclean \
         docker-train docker-stop docker-status docker-export docker-smoke
 
 help: ## List the available targets
@@ -133,8 +134,13 @@ verify: lint coverage javadoc jar ## Everything the CI checks
 
 ci: deps verify ## Download the tools and run every check
 
-train: compile ## Train the model (RUNS seeds) and save it to models/
-	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main train --runs $(RUNS) --model $(MODEL) $(ARGS)
+train: compile ## Average MEMBERS perceptrons trained on all images and save to models/
+	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main train --members $(MEMBERS) --model $(MODEL) $(ARGS)
+
+train-holdout: compile ## Same training with 20% of the originals withheld, to measure it honestly
+	$(JAVA) -cp $(MAIN_OUT) pt.ualg.ia.perceptron.cli.Main train --members $(MEMBERS) --holdout 0.2 \
+	  --model $(HOLDOUT_MODEL) --history reports/holdout-history.csv \
+	  --runs-report reports/holdout-runs.csv $(ARGS)
 
 search: jar ## Run a bounded local hyperparameter search with an atomic checkpoint
 	$(JAVA) -jar $(APP_JAR) search --seconds $(TRAIN_SECONDS) --max-runs $(MAX_RUNS) \

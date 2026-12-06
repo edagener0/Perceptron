@@ -35,7 +35,7 @@ class CliIntegrationTest {
             dir.resolve("history.csv").toString(),
             "--runs-report",
             dir.resolve("runs.csv").toString(),
-            "--runs",
+            "--members",
             "2",
             "--max-epochs",
             "15",
