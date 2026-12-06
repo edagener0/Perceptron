@@ -1,0 +1,287 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.3 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{none/global//global/global/global}
+    \entry{enunciado}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=6678f1b9ff5df83e6fccb4a4aa3ad90b}{%
+           family={{Inteligência Artificial 2026/27}},
+           familyi={I\bibinitperiod}}}%
+      }
+      \strng{namehash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{fullhash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{fullhashraw}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{bibnamehash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{authorbibnamehash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{authornamehash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{authorfullhash}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \strng{authorfullhashraw}{6678f1b9ff5df83e6fccb4a4aa3ad90b}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{\url{http://tiny.cc/ia2026-27}}
+      \field{note}{Universidade do Algarve. Enunciado, dados e utilitários Java fornecidos}
+      \field{title}{Problem 4: Perceptron 3 or 8}
+      \field{year}{2026}
+    \endentry
+    \entry{lecun1998}{article}{}{}
+      \name{author}{4}{}{%
+        {{hash=6a1aa6b7eab12b931ca7c7e3f927231d}{%
+           family={LeCun},
+           familyi={L\bibinitperiod},
+           given={Yann},
+           giveni={Y\bibinitperiod}}}%
+        {{hash=ac762f2592005edf6bad58f566967c6c}{%
+           family={Bottou},
+           familyi={B\bibinitperiod},
+           given={Léon},
+           giveni={L\bibinitperiod}}}%
+        {{hash=40a8e4774982146adc2688546f54efb2}{%
+           family={Bengio},
+           familyi={B\bibinitperiod},
+           given={Yoshua},
+           giveni={Y\bibinitperiod}}}%
+        {{hash=844e183692f08a63f99285330fcf90cc}{%
+           family={Haffner},
+           familyi={H\bibinitperiod},
+           given={Patrick},
+           giveni={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{9e4c6012409dc8dd9b2aa198a2059804}
+      \strng{fullhash}{c397b2e6efe8e5c6ca906410fc9e0ff9}
+      \strng{fullhashraw}{c397b2e6efe8e5c6ca906410fc9e0ff9}
+      \strng{bibnamehash}{9e4c6012409dc8dd9b2aa198a2059804}
+      \strng{authorbibnamehash}{9e4c6012409dc8dd9b2aa198a2059804}
+      \strng{authornamehash}{9e4c6012409dc8dd9b2aa198a2059804}
+      \strng{authorfullhash}{c397b2e6efe8e5c6ca906410fc9e0ff9}
+      \strng{authorfullhashraw}{c397b2e6efe8e5c6ca906410fc9e0ff9}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Proceedings of the IEEE}
+      \field{number}{11}
+      \field{title}{Gradient-Based Learning Applied to Document Recognition}
+      \field{volume}{86}
+      \field{year}{1998}
+      \field{pages}{2278\bibrangedash 2324}
+      \range{pages}{47}
+      \verb{doi}
+      \verb 10.1109/5.726791
+      \endverb
+    \endentry
+    \entry{pathmind}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=5bb64b69026511d79aa911bcbf7238be}{%
+           family={{Pathmind}},
+           familyi={P\bibinitperiod}}}%
+      }
+      \strng{namehash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{fullhash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{fullhashraw}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{bibnamehash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{authorbibnamehash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{authornamehash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{authorfullhash}{5bb64b69026511d79aa911bcbf7238be}
+      \strng{authorfullhashraw}{5bb64b69026511d79aa911bcbf7238be}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{\url{https://wiki.pathmind.com/mnist}}
+      \field{note}{Consultado em dezembro de 2026}
+      \field{title}{{MNIST} for Beginners}
+    \endentry
+    \entry{rumelhart1986}{article}{}{}
+      \name{author}{3}{}{%
+        {{hash=55cd5380bb5b15032a6d5a2015f56e3f}{%
+           family={Rumelhart},
+           familyi={R\bibinitperiod},
+           given={David\bibnamedelima E.},
+           giveni={D\bibinitperiod\bibinitdelim E\bibinitperiod}}}%
+        {{hash=813bd95fe553e6079cd53a567b238287}{%
+           family={Hinton},
+           familyi={H\bibinitperiod},
+           given={Geoffrey\bibnamedelima E.},
+           giveni={G\bibinitperiod\bibinitdelim E\bibinitperiod}}}%
+        {{hash=6cbc29ad7fd57ffdb9ed4728418fd988}{%
+           family={Williams},
+           familyi={W\bibinitperiod},
+           given={Ronald\bibnamedelima J.},
+           giveni={R\bibinitperiod\bibinitdelim J\bibinitperiod}}}%
+      }
+      \strng{namehash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{fullhash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{fullhashraw}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{bibnamehash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{authorbibnamehash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{authornamehash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{authorfullhash}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \strng{authorfullhashraw}{fd75cea68d6982b503a0cd84f7cc7b51}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Nature}
+      \field{title}{Learning representations by back-propagating errors}
+      \field{volume}{323}
+      \field{year}{1986}
+      \field{pages}{533\bibrangedash 536}
+      \range{pages}{4}
+      \verb{doi}
+      \verb 10.1038/323533a0
+      \endverb
+    \endentry
+    \entry{bishop2006}{book}{}{}
+      \name{author}{1}{}{%
+        {{hash=9dfd0135a5e80aa6d81cea2c10fb7f73}{%
+           family={Bishop},
+           familyi={B\bibinitperiod},
+           given={Christopher\bibnamedelima M.},
+           giveni={C\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {Springer}%
+      }
+      \strng{namehash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{fullhash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{fullhashraw}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{bibnamehash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{authorbibnamehash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{authornamehash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{authorfullhash}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \strng{authorfullhashraw}{9dfd0135a5e80aa6d81cea2c10fb7f73}
+      \field{sortinit}{4}
+      \field{sortinithash}{9381316451d1b9788675a07e972a12a7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{title}{Pattern Recognition and Machine Learning}
+      \field{year}{2006}
+    \endentry
+    \entry{prechelt1998}{article}{}{}
+      \name{author}{1}{}{%
+        {{hash=c33e375f7c45363931f7e4ffe01192cc}{%
+           family={Prechelt},
+           familyi={P\bibinitperiod},
+           given={Lutz},
+           giveni={L\bibinitperiod}}}%
+      }
+      \strng{namehash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{fullhash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{fullhashraw}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{bibnamehash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{authorbibnamehash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{authornamehash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{authorfullhash}{c33e375f7c45363931f7e4ffe01192cc}
+      \strng{authorfullhashraw}{c33e375f7c45363931f7e4ffe01192cc}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{journaltitle}{Neural Networks}
+      \field{number}{4}
+      \field{title}{Automatic early stopping using cross validation: quantifying the criteria}
+      \field{volume}{11}
+      \field{year}{1998}
+      \field{pages}{761\bibrangedash 767}
+      \range{pages}{7}
+      \verb{doi}
+      \verb 10.1016/S0893-6080(98)00010-0
+      \endverb
+    \endentry
+    \entry{simard2003}{inproceedings}{}{}
+      \name{author}{3}{}{%
+        {{hash=4f280f10d3e76be62d6bc98c24690ca9}{%
+           family={Simard},
+           familyi={S\bibinitperiod},
+           given={Patrice\bibnamedelima Y.},
+           giveni={P\bibinitperiod\bibinitdelim Y\bibinitperiod}}}%
+        {{hash=c1e7c094b8682a55c8b027b68f3a0e80}{%
+           family={Steinkraus},
+           familyi={S\bibinitperiod},
+           given={Dave},
+           giveni={D\bibinitperiod}}}%
+        {{hash=b18cccf0f11300769fc4b01f5fe5f13a}{%
+           family={Platt},
+           familyi={P\bibinitperiod},
+           given={John\bibnamedelima C.},
+           giveni={J\bibinitperiod\bibinitdelim C\bibinitperiod}}}%
+      }
+      \strng{namehash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{fullhash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{fullhashraw}{aff4062038aa40ba02229c544536d6cb}
+      \strng{bibnamehash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{authorbibnamehash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{authornamehash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{authorfullhash}{aff4062038aa40ba02229c544536d6cb}
+      \strng{authorfullhashraw}{aff4062038aa40ba02229c544536d6cb}
+      \field{sortinit}{8}
+      \field{sortinithash}{a231b008ebf0ecbe0b4d96dcc159445f}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{booktitle}{Proceedings of the Seventh International Conference on Document Analysis and Recognition}
+      \field{title}{Best Practices for Convolutional Neural Networks Applied to Visual Document Analysis}
+      \field{year}{2003}
+      \field{pages}{958\bibrangedash 963}
+      \range{pages}{6}
+      \verb{doi}
+      \verb 10.1109/ICDAR.2003.1227801
+      \endverb
+    \endentry
+    \entry{conventionalcommits}{misc}{}{}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{\url{https://www.conventionalcommits.org/en/v1.0.0/}}
+      \field{note}{Consultado em dezembro de 2026}
+      \field{title}{Conventional Commits 1.0.0}
+    \endentry
+    \entry{claude}{misc}{}{}
+      \name{author}{1}{}{%
+        {{hash=f431db65cea024a5f19eab835afefee2}{%
+           family={{Anthropic}},
+           familyi={A\bibinitperiod}}}%
+      }
+      \strng{namehash}{f431db65cea024a5f19eab835afefee2}
+      \strng{fullhash}{f431db65cea024a5f19eab835afefee2}
+      \strng{fullhashraw}{f431db65cea024a5f19eab835afefee2}
+      \strng{bibnamehash}{f431db65cea024a5f19eab835afefee2}
+      \strng{authorbibnamehash}{f431db65cea024a5f19eab835afefee2}
+      \strng{authornamehash}{f431db65cea024a5f19eab835afefee2}
+      \strng{authorfullhash}{f431db65cea024a5f19eab835afefee2}
+      \strng{authorfullhashraw}{f431db65cea024a5f19eab835afefee2}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{howpublished}{\url{https://claude.com/claude-code}}
+      \field{note}{Assistente de programação usado neste trabalho}
+      \field{title}{Claude Code}
+      \field{year}{2026}
+    \endentry
+  \enddatalist
+  \missing{goodfellow2016}
+  \missing{googlestyle}
+  \missing{jacoco}
+  \missing{junit}
+\endrefsection
+\endinput
+

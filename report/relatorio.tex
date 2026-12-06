@@ -1,0 +1,1128 @@
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[portuguese]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usepackage{csquotes}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink]{cleveref}
+
+\crefname{chapter}{capítulo}{capítulos}
+\Crefname{chapter}{Capítulo}{Capítulos}
+\crefname{section}{secção}{secções}
+\Crefname{section}{Secção}{Secções}
+\crefname{subsection}{secção}{secções}
+\crefname{table}{tabela}{tabelas}
+\Crefname{table}{Tabela}{Tabelas}
+\crefname{figure}{figura}{figuras}
+\Crefname{figure}{Figura}{Figuras}
+\crefname{equation}{equação}{equações}
+\crefname{lstlisting}{listagem}{listagens}
+\Crefname{lstlisting}{Listagem}{Listagens}
+\newcommand{\crefpairconjunction}{ e }
+\newcommand{\crefmiddleconjunction}{, }
+\newcommand{\creflastconjunction}{ e }
+
+\pgfplotsset{compat=1.18, /pgf/number format/use comma}
+\addbibresource{references.bib}
+\graphicspath{{../reports/figures/}{../docs/}}
+
+\definecolor{codebg}{gray}{0.96}
+\definecolor{accent}{HTML}{066F78}
+\lstset{
+  language=Java,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{green!40!black}\itshape,
+  stringstyle=\color{red!50!black},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{gray!50},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ã}{{\~a}}1
+    {õ}{{\~o}}1 {ç}{{\c c}}1 {ê}{{\^e}}1 {â}{{\^a}}1
+}
+\renewcommand{\lstlistingname}{Listagem}
+\renewcommand{\lstlistlistingname}{Lista de listagens}
+
+\newcommand{\code}[1]{\texttt{#1}}
+% Expandable input, so that a generated table body can be followed by \bottomrule.
+\makeatletter
+\newcommand{\tablefile}[1]{\@@input #1 }
+\makeatother
+\newtcolorbox{keypoint}[1][]{colback=accent!6, colframe=accent!70, boxrule=0.6pt,
+  arc=2pt, left=6pt, right=6pt, top=4pt, bottom=4pt, fonttitle=\bfseries, title=#1}
+
+\input{generated/macros.tex}
+
+\title{
+  {\large Inteligência Artificial 2026/27 --- Universidade do Algarve}\\[1.5em]
+  {\Huge\bfseries Problema 4: Perceptrão 3 ou 8}\\[0.8em]
+  {\Large Relatório do trabalho prático}
+}
+\author{
+  \textbf{Grupo PL1-G08}\\[1em]
+  \begin{tabular}{ll}
+    a86010 & Martim Neves\\
+    a88506 & Beatriz Alexandre\\
+    a61845 & Mariana Afonso
+  \end{tabular}
+}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Este relatório descreve a implementação, em Java, de um perceptrão com uma única unidade sigmoide
+que distingue imagens de $20\times20$ píxeis dos dígitos manuscritos 3 e 8. O modelo recebe os 400
+píxeis \emph{tal como estão} no ficheiro de dados, sem qualquer pré-processamento, e tem 401 pesos
+(400 entradas e o viés). O treino combina \emph{data augmentation} gerada em cada época, uma perda
+que aproxima diretamente o erro de classificação, mini-lotes com \emph{momentum}, regularização L2,
+média móvel dos pesos, aquecimento da taxa de aprendizagem e paragem antecipada pelo erro quadrático
+médio (MSE) de validação. O modelo entregue é a média dos pesos de \MemberCount{} perceptrões, cada
+um treinado na sua própria divisão das 1000 imagens; por a saída depender dos pesos apenas através
+de uma soma ponderada, essa média é, ela própria, um único perceptrão com 401 pesos.
+
+Com a mesma receita e 200 imagens que nenhum dos perceptrões viu, o modelo acerta \HoldoutOriginal{}
+das imagens originais, \HoldoutMild{} das imagens com perturbações leves e \HoldoutStandard{} das
+imagens com perturbações à intensidade de referência. Mostramos, com uma curva de aprendizagem, mais
+de vinte variações de hiperparâmetros e a comparação entre erro de treino e de teste, que estes
+valores estão perto do limite de uma fronteira de decisão linear sobre píxeis brutos. O código tem
+129 testes com 100\% de cobertura de todas as classes e integração contínua.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+\listoftables
+\lstlistoflistings
+
+%=====================================================================================================
+\chapter{Identificação}
+\label{chap:identificacao}
+
+\begin{table}[h]
+  \centering
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Problema & 4 --- \emph{Perceptron 3 or 8}\\
+    Unidade curricular & Inteligência Artificial 2026/27\\
+    Grupo & PL1-G08\\
+    \midrule
+    a86010 & Martim Neves\\
+    a88506 & Beatriz Alexandre\\
+    a61845 & Mariana Afonso\\
+    \bottomrule
+  \end{tabular}
+  \caption{Identificação do problema e do grupo.}
+  \label{tab:grupo}
+\end{table}
+
+O relatório segue os pontos pedidos no enunciado~\cite{enunciado}: o problema
+(\cref{chap:problema}), o algoritmo e os hiperparâmetros (\cref{chap:algoritmo}), as opções de
+design (\cref{chap:design}), os testes (\cref{chap:testes}), o código e o Javadoc
+(\cref{chap:codigo}), os resultados, a análise e a discussão (\cref{chap:resultados}), as
+conclusões (\cref{chap:conclusoes}) e as referências e ferramentas de IA
+(\cref{chap:ferramentas}).
+
+\begin{keypoint}[Ficheiro a submeter no Kaggle]
+O ficheiro submetido é \code{submission.csv}, gerado a partir do modelo
+\code{models/model-raw.properties} com \code{make predict EVAL=evalX.csv}. Tem o cabeçalho
+\code{id,label}, uma linha por imagem de \code{evalX.csv}, identificadores a partir de 0 e
+etiquetas 0 (dígito 3) ou 1 (dígito 8).
+\end{keypoint}
+
+%=====================================================================================================
+\chapter{Descrição do problema}
+\label{chap:problema}
+
+\section{Objetivo}
+
+O problema pede um classificador binário de imagens: dada uma imagem de um dígito manuscrito, que
+se sabe ser um 3 ou um 8, decidir qual dos dois é. O classificador tem de ser um perceptrão, isto
+é, um único neurónio artificial: multiplica cada píxel por um peso, soma tudo, e passa o resultado
+por uma função sigmoide que devolve um valor entre 0 e 1. Aprender o classificador é encontrar os
+pesos que fazem esse valor ficar perto de 1 para os 8 e perto de 0 para os 3. O resultado é medido
+numa competição Kaggle, em imagens que os grupos nunca viram e cujas etiquetas não conhecem.
+
+\section{O perceptrão do enunciado}
+
+O perceptrão recebe as entradas $x_1,\dots,x_n$ e a entrada constante $x_0=1$, calcula a soma
+ponderada
+\begin{equation}
+  z = \sum_{j=0}^{n} w_j x_j
+  \label{eq:z}
+\end{equation}
+e aplica-lhe a função logística
+\begin{equation}
+  g(z) = \frac{1}{1+e^{-z}} .
+  \label{eq:sigmoid}
+\end{equation}
+Uma imagem é classificada como 8 se $g(z) > 0{,}5$ e como 3 caso contrário. Com imagens de
+$20\times20$ píxeis, $n=400$ e o modelo tem 401 pesos.
+
+\section{Dados}
+
+O ficheiro \code{dataset.csv} contém 1000 imagens em tons de cinzento, uma por linha, com os 400
+valores guardados linha a linha (os primeiros 20 valores são a linha de cima da imagem). O ficheiro
+\code{labels.csv} tem o dígito correspondente: 500 imagens do 3 seguidas de 500 do 8. Os alvos são
+codificados como $t=0$ para o 3 e $t=1$ para o 8. As imagens são uma versão simplificada de um
+subconjunto do MNIST~\cite{lecun1998,pathmind}. A primeira linha da \cref{fig:perturbacoes} mostra
+alguns exemplos.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{original.png}
+  \caption[Exemplos do conjunto de dados]{Vinte e quatro imagens do conjunto de dados, ao acaso.
+    Os dígitos estão centrados e com tamanho semelhante, mas variam em inclinação, espessura do
+    traço e forma.}
+  \label{fig:originais}
+\end{figure}
+
+\section{O que distingue um 3 de um 8}
+
+Os dois dígitos são parecidos na metade direita: ambos têm dois arcos empilhados que se tocam ao
+centro. A diferença está no lado esquerdo: o 8 fecha os dois arcos em laços, o 3 deixa-os abertos
+(\cref{fig:originais}). Um classificador só precisa, em princípio, de verificar se há traço na
+zona esquerda de cada metade do dígito. É também por isso que o problema é sensível a
+perturbações: um traço mais grosso, ruído ou uma pequena distorção podem \enquote{fechar} um 3, e
+um deslocamento de um ou dois píxeis muda a zona onde esse traço aparece.
+
+\section{Avaliação e restrições}
+
+O modelo é avaliado no Kaggle com um conjunto \code{evalX.csv} sem etiquetas, com dígitos que têm
+\enquote{pequenas} quantidades de ruído e \enquote{pequenas} transformações: rotações,
+distorções e alterações de escala, de posição e de espessura do traço. A métrica é a
+\emph{accuracy}; em caso de empate ganha o perceptrão com menos pesos.
+
+A \cref{fig:aumentadas} mostra o tipo de imagens a esperar: os mesmos dígitos da
+\cref{fig:originais} com perturbações geradas pelas funções fornecidas com o enunciado. O
+enunciado atribui bónus aos cinco primeiros classificados, pelo que o objetivo não é só acertar
+nas imagens de treino, mas generalizar para estas variações.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{augmented.png}
+  \caption[Exemplos de imagens perturbadas]{As imagens da \cref{fig:originais} com perturbações
+    aleatórias à intensidade de referência: rotação, escala, deslocamento, distorção elástica,
+    espessura do traço e ruído.}
+  \label{fig:aumentadas}
+\end{figure}
+
+A versão final deste trabalho respeita uma restrição adicional: \textbf{o modelo não pode
+pré-processar as imagens}. Cada valor do CSV entra diretamente na soma ponderada, na sua posição
+original. Não há centragem, correção de inclinação, filtros ou qualquer outra transformação antes
+da \cref{eq:z}. As transformações de imagem do projeto só servem para \emph{gerar exemplos de
+treino} e para \emph{medir} a robustez.
+
+\section{Porque é difícil}
+
+A dificuldade vem de três fatores que se reforçam:
+\begin{enumerate}
+  \item \textbf{O modelo é linear nos píxeis.} A fronteira de decisão $z=0$ é um hiperplano em
+    $\mathbb{R}^{400}$. Cada píxel tem um peso fixo: se o traço se desloca um ou dois píxeis,
+    passa a ativar pesos diferentes e $z$ muda, embora o dígito seja o mesmo.
+  \item \textbf{O conjunto de treino é pequeno.} São só 1000 imagens, 500 por classe, para
+    ajustar 401 pesos.
+  \item \textbf{A distribuição de avaliação é diferente da de treino.} As imagens do Kaggle têm
+    perturbações que as imagens de treino não têm, e não sabemos exatamente quais nem com que
+    intensidade.
+\end{enumerate}
+A estratégia do trabalho é, por isso, ensinar ao perceptrão as variações que vai encontrar
+(gerando-as durante o treino) e medir o resultado em vários cenários de perturbação, sempre em
+imagens que não foram usadas para ajustar os pesos.
+
+%=====================================================================================================
+\chapter{Algoritmo e hiperparâmetros}
+\label{chap:algoritmo}
+
+\section{Modelo}
+
+O modelo é exatamente o perceptrão do enunciado, com $\mathbf{w}=(w_0,w_1,\dots,w_{400})$ e
+$y=g(\mathbf{w}^\top\mathbf{x})$, interpretado como a probabilidade de a imagem ser um 8. A função
+logística é calculada de forma numericamente estável: $1/(1+e^{-z})$ para $z\ge0$ e
+$e^{z}/(1+e^{z})$ para $z<0$, o que evita \emph{overflow} de $e^{-z}$ quando $z$ é muito negativo.
+
+\section{Funções de perda}
+
+O enunciado pede paragem antecipada pelo MSE de validação,
+\begin{equation}
+  \mathrm{MSE}=\frac{1}{N}\sum_{i=1}^{N}(y_i-t_i)^2 ,
+\end{equation}
+mas deixa livre a função que o treino minimiza. Cada perda é definida pelo seu \emph{sinal de erro}
+$\delta=\partial L/\partial z$; o gradiente em relação a cada peso é $\delta\,x_j$ (regra
+delta~\cite{rumelhart1986}). Foram implementadas três:
+
+\begin{itemize}
+  \item \textbf{Erro quadrático}, $L=\tfrac12(y-t)^2$, com
+    $\delta=(y-t)\,y\,(1-y)$. O fator $y(1-y)$ tende para zero quando a sigmoide satura, mesmo que
+    a resposta esteja errada.
+  \item \textbf{Entropia cruzada}, $L=-t\ln y-(1-t)\ln(1-y)$, com $\delta=y-t$. Não tem o fator de
+    saturação e corresponde à máxima verosimilhança da regressão logística~\cite{bishop2006}.
+  \item \textbf{\textit{Smooth-accuracy}}, a perda usada no modelo entregue. Com $s=2t-1\in\{-1,1\}$,
+    \begin{equation}
+      L = g(-k\,s\,z), \qquad k=4 ,
+    \end{equation}
+    que tende para 1 quando a decisão está errada ($s\,z\ll0$) e para 0 quando está certa
+    ($s\,z\gg0$): é uma versão suave do erro 0--1~\cite{nguyen2013}. O sinal é
+    $\delta=-k\,s\,L(1-L)$. Os exemplos já bem classificados com margem deixam de influenciar os
+    pesos, que se concentram nos exemplos perto da fronteira, precisamente os que decidem a
+    \emph{accuracy}.
+\end{itemize}
+
+\section{Otimização}
+
+Os pesos começam uniformes em $[-0{,}01;\ 0{,}01]$ e são atualizados por descida de gradiente
+estocástica em mini-lotes $B$ de 16 exemplos, com \emph{momentum} $\mu$ e decaimento L2 $\lambda$
+(que não se aplica ao viés):
+\begin{align}
+  \mathbf{v} &\leftarrow \mu\,\mathbf{v}-\eta_t\left(\frac{1}{|B|}\sum_{i\in B}\delta_i\,\mathbf{x}_i+\lambda\,\tilde{\mathbf{w}}\right),\\
+  \mathbf{w} &\leftarrow \mathbf{w}+\mathbf{v},\\
+  \bar{\mathbf{w}} &\leftarrow \beta\,\bar{\mathbf{w}}+(1-\beta)\,\mathbf{w}.
+\end{align}
+A última equação é uma média móvel exponencial dos pesos com retenção $\beta=0{,}99$; as métricas de
+cada época e os pesos guardados usam $\bar{\mathbf{w}}$, que oscila menos do que $\mathbf{w}$. A taxa
+de aprendizagem $\eta_t$ cresce linearmente de 0 até $\eta$ nas primeiras 250 atualizações
+(aquecimento); a \cref{sec:aquecimento} explica porquê.
+
+\section{Data augmentation}
+\label{sec:augmentation}
+
+Em cada época, cada imagem de treino dá origem a quatro variantes novas, geradas a partir das
+funções fornecidas com o enunciado: transformação afim (rotação até $15^\circ$, escala
+$\pm10\%$, \emph{shear} e translação até 1,5 px), distorção elástica~\cite{simard2003},
+espessamento ou afinamento do traço e ruído gaussiano ou impulsivo. Cada variante escolhe a
+intensidade ao acaso: 25\% com intensidade leve (0,5), 40\% com a intensidade configurada (0,82 na
+geometria e 0,75 no ruído) e 35\% com a intensidade de referência (1,0). A
+\cref{fig:perturbacoes} mostra cada tipo de perturbação isoladamente.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.62\textwidth]{perturbations.png}
+  \caption[Tipos de perturbação usados no treino e na avaliação]{Oito dígitos do conjunto de
+    dados (primeira linha) e as mesmas imagens com cada tipo de perturbação à intensidade de
+    referência, de cima para baixo: rotação, deslocamento nos dois eixos, deslocamento
+    horizontal, deslocamento vertical, ruído, escala, espessura do traço, distorção elástica e
+    combinação de todas.}
+  \label{fig:perturbacoes}
+\end{figure}
+
+\section{Paragem antecipada e média de vários perceptrões}
+
+Cada perceptrão treinado (a que chamamos \emph{membro}) usa uma divisão estratificada própria: 90\%
+das imagens para ajustar os pesos e 10\% para a paragem antecipada~\cite{prechelt1998}. Após cada
+época mede-se o MSE num conjunto de validação fixo (as imagens reservadas e dez variantes de cada,
+geradas uma só vez); guarda-se a época com menor MSE e o treino termina após 15 épocas sem
+melhoria.
+
+O modelo entregue é a média dos pesos de \MemberCount{} membros, cada um com a sua semente e a sua
+divisão:
+\begin{equation}
+  \mathbf{w}^{\star}=\frac{1}{M}\sum_{m=1}^{M}\bar{\mathbf{w}}^{(m)},\qquad M=\MemberCount .
+\end{equation}
+Como a saída depende dos pesos apenas através de $z=\mathbf{w}^\top\mathbf{x}$, $\mathbf{w}^\star$ é
+outra vez \emph{um único perceptrão com 401 pesos}: na previsão nada o distingue de um perceptrão
+treinado uma só vez. A média reduz a variância que vem da inicialização, das variantes aleatórias e
+da época escolhida pela paragem antecipada~\cite{polyak1992}, e como cada membro reserva uma parte
+diferente das imagens, todas as 1000 imagens influenciam os pesos entregues.
+
+\section{Hiperparâmetros}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabularx}{\textwidth}{@{}lrX@{}}
+    \toprule
+    Hiperparâmetro & Valor & Observação\\
+    \midrule
+    Pesos & 401 & 400 píxeis + viés\\
+    Entrada & píxeis brutos & valores do CSV, sem pré-processamento\\
+    Limiar de decisão & 0,5 & classe 8 se $g(z)>0{,}5$\\
+    Perda de treino & \textit{smooth-accuracy} & $k=4$; MSE para paragem e seleção\\
+    Taxa de aprendizagem $\eta$ & 0,03 & aquecimento linear nas primeiras 250 atualizações\\
+    \emph{Momentum} $\mu$ & 0,9 & \\
+    L2 $\lambda$ & 0,0003 & não aplicado ao viés\\
+    Mini-lote & 16 & \\
+    Média móvel $\beta$ & 0,99 & por mini-lote\\
+    Inicialização & $\mathcal{U}(-0{,}01;\ 0{,}01)$ & \\
+    Máximo de épocas / paciência & 70 / 15 & paragem pelo MSE de validação\\
+    Variantes por imagem e época & 4 & 25\% leves, 40\% intermédias, 35\% de referência\\
+    Intensidade intermédia & 0,82 / 0,75 & geometria / ruído\\
+    Divisão de cada membro & 90/10 & estratificada, semente própria\\
+    Membros da média & \MemberCount{} & sementes 1 a \MemberCount\\
+    \bottomrule
+  \end{tabularx}
+  \caption{Hiperparâmetros do modelo entregue.}
+  \label{tab:hiperparametros}
+\end{table}
+
+%=====================================================================================================
+\chapter{Opções de design}
+\label{chap:design}
+
+\section{Píxeis brutos e o que isso implica}
+
+Sem pré-processamento, toda a robustez a perturbações tem de vir dos pesos. Isto teve três
+consequências no design: (i) o treino gera, em cada época, variantes novas com as perturbações
+anunciadas, para que os pesos aprendam a tolerá-las; (ii) a validação e a escolha de
+hiperparâmetros medem sempre o desempenho em imagens perturbadas, não só nas originais; e
+(iii) a leitura dos dados valida que cada linha tem 400 valores finitos e não os altera. O ficheiro
+do modelo declara \code{input-format=raw-pixels-v1}, e o carregamento recusa modelos de outro tipo,
+para impedir que um modelo antigo com pré-processamento seja usado por engano.
+
+\section{Três cenários de avaliação}
+
+Como não conhecemos a intensidade das perturbações do Kaggle, todas as medições usam três
+conjuntos construídos a partir das \emph{mesmas} imagens reservadas:
+\begin{description}
+  \item[Originais] as imagens tal como estão --- cenário otimista;
+  \item[Perturbações leves] as originais e dez variantes de cada à intensidade 0,5 --- o cenário
+    mais próximo das \enquote{pequenas} perturbações do enunciado;
+  \item[Perturbações de referência] as originais e dez variantes à intensidade 1,0 --- cenário
+    pessimista.
+\end{description}
+As variantes de teste são geradas \emph{depois} da divisão e só a partir das imagens reservadas,
+para que nenhuma informação das imagens de teste chegue ao treino.
+
+\section{Perda que aproxima a accuracy}
+
+O objetivo é a \emph{accuracy}, mas o erro 0--1 não tem gradiente. A perda
+\textit{smooth-accuracy} aproxima-o e foi comparada diretamente com o erro quadrático em quatro
+atribuições de grupos de teste (\cref{sec:res-perda}); ganhou nas quatro nos cenários com
+perturbações. O MSE continua a ser o critério de paragem e de seleção, como pedido no enunciado.
+
+\section{Aquecimento da taxa de aprendizagem}
+\label{sec:aquecimento}
+
+Sem aquecimento, alguns membros saturavam a sigmoide numa só classe logo nas primeiras épocas
+(MSE de validação perto de 0,47, quando um modelo que responde sempre 0,5 tem 0,25) e só
+recuperavam várias épocas depois. A causa é o primeiro passo: o sinal da \textit{smooth-accuracy}
+chega a ser o dobro do da entropia cruzada, o \emph{momentum} amplifica-o e cada imagem tem dezenas
+de píxeis ativos, pelo que $z$ salta para valores enormes. Crescer a taxa linearmente durante as
+primeiras 250 atualizações (cerca de uma época) eliminou o colapso; a \emph{accuracy} em validação
+cruzada ficou igual.
+
+\section{Média de pesos em vez da melhor semente}
+
+A recomendação do enunciado é treinar várias vezes e guardar o perceptrão com menor MSE de
+validação. Com 100 imagens de validação por membro, essa escolha é ruidosa: a semente
+\enquote{vencedora} é muitas vezes a que teve a validação mais fácil, não a melhor. Medimos as duas
+opções em grupos de teste disjuntos (\cref{sec:res-media}): escolher a melhor de 3 ou 7 sementes
+não melhorou, enquanto a média de pesos melhorou em todos os cenários. A média também resolve um
+dilema: permite usar todas as imagens no treino sem abdicar da validação de cada membro.
+
+\section{Modelo de avaliação}
+
+Como o modelo entregue usa todas as imagens, nenhuma imagem do conjunto de dados serve para o
+avaliar honestamente. Por isso treinámos também um \emph{modelo de avaliação} com a mesma receita e
+20\% dos originais (200 imagens, semente 42) reservados antes do treino de qualquer membro
+(\code{make train-holdout}, ficheiro \code{reports/holdout-model.properties}). Todos os números
+\enquote{em imagens nunca vistas} deste relatório vêm desse modelo ou de validação cruzada.
+
+\section{Reprodutibilidade e persistência}
+
+Todas as fontes de aleatoriedade recebem um \code{Random} com semente explícita; os membros são
+treinados em paralelo mas cada um tem o seu gerador, pelo que o resultado não depende da ordem de
+execução. Treinar duas vezes produz exatamente os mesmos pesos. O modelo é guardado num ficheiro de
+texto legível (formato, limiar e os 401 pesos) através de uma escrita atómica (ficheiro temporário
+seguido de \code{rename}), para que uma interrupção nunca deixe um modelo corrompido.
+
+\section{Arquitetura do software}
+
+O código está organizado em pacotes com responsabilidades separadas e dependências num só sentido
+(\cref{fig:classes}):
+\begin{description}
+  \item[\code{image}] constantes e operações elementares (interpolação bilinear, \emph{clip}).
+  \item[\code{data}] o \emph{record} imutável \code{Dataset}, divisões estratificadas e grupos de
+    teste, leitura e escrita de CSV e figuras PNG.
+  \item[\code{augmentation}] a interface \code{Augmenter} (padrão \emph{Strategy}) e as suas
+    implementações: combinação aleatória, mistura de intensidades, reforço de deslocamentos e
+    perturbações isoladas para auditoria.
+  \item[\code{model}] o \code{Perceptron} imutável, o \code{Model} (perceptrão e limiar) e a sua
+    persistência.
+  \item[\code{training}] o \code{Trainer}, a configuração (\emph{record} validado com
+    \emph{Builder}), as perdas (\code{enum} com comportamento), o treino com várias sementes e a
+    média de pesos.
+  \item[\code{evaluation}] MSE, matriz de confusão e métricas de validação.
+  \item[\code{cli}] a interface de linha de comandos, com um comando por classe.
+\end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{class-diagram.pdf}
+  \caption[Diagrama de classes]{Diagrama de classes UML, feito em draw.io
+    (\code{docs/class-diagram.drawio}). As cores identificam os pacotes.}
+  \label{fig:classes}
+\end{figure}
+
+\section{Qualidade e processo}
+
+\begin{itemize}
+  \item \textbf{Build sem ferramentas externas.} Compilação com \code{javac --release 21 -Xlint:all
+    -Werror} a partir de um \code{Makefile}. As ferramentas de qualidade são descarregadas com
+    verificação SHA-256.
+  \item \textbf{Formatação e análise estática.} google-java-format, Checkstyle com as regras
+    Google (como erros), PMD e SpotBugs.
+  \item \textbf{Testes e cobertura.} JUnit 6 e JaCoCo; o \emph{build} falha se alguma classe tiver
+    menos de 100\% de cobertura de instruções, ramos, linhas ou métodos.
+  \item \textbf{Javadoc} gerado com \code{-Xdoclint:all -Werror}.
+  \item \textbf{Integração contínua} no GitHub Actions (JDK 21 e 25), incluindo um teste do treino
+    em Docker.
+  \item \textbf{Controlo de versões} em Git, com mensagens \emph{Conventional
+    Commits}~\cite{conventionalcommits}.
+\end{itemize}
+
+%=====================================================================================================
+\chapter{Testes}
+\label{chap:testes}
+
+Foram desenvolvidos 127 testes unitários e 2 de integração, em 31 classes de teste. Os testes
+unitários usam imagens sintéticas (barras à esquerda e à direita, um problema linearmente
+separável) e são rápidos e determinísticos; os de integração treinam com o conjunto de dados real.
+A cobertura combinada é de 100\% em todas as 47 classes, verificada por \code{make coverage}.
+
+\begin{longtable}{@{}p{4.7cm}cp{9.3cm}@{}}
+  \caption{Classes de teste e o que verificam.}\label{tab:testes}\\
+  \toprule
+  Classe & Testes & O que é verificado\\
+  \midrule
+  \endfirsthead
+  \toprule
+  Classe & Testes & O que é verificado\\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{ImagesTest} & 5 & validação, píxeis fora da imagem, interpolação, \emph{clip}, texto\\
+  \code{DatasetTest} & 7 & dimensões, cópias defensivas, seleção, divisão estratificada\\
+  \code{StratifiedFoldsTest} & 2 & grupos disjuntos que cobrem todas as imagens\\
+  \code{ShufflingTest} & 2 & permutação válida e reprodutível\\
+  \code{CsvFilesTest} & 10 & cabeçalhos, BOM, valores inválidos, 400 valores finitos, submissão\\
+  \code{OutputFilesTest} & 2 & criação de diretórios\\
+  \code{ImageGridWriterTest} & 2 & dimensões e tons exatos do PNG\\
+  \code{TransformsTest} & 10 & identidades, translação, rotação, escala, ruído, traço, desfoque\\
+  \code{AugmenterTest} & 4 & expansão de \emph{datasets} e casos-limite\\
+  \code{RandomAugmenterTest} & 4 & intensidades válidas e 200 variantes reprodutíveis\\
+  \code{MixedAugmenterTest} & 1 & proporção das três intensidades\\
+  \code{ShiftFocused}\allowbreak\code{AugmenterTest} & 1 & proporção de deslocamentos\\
+  \code{PerturbationTest} & 1 & identificadores e valores em $[0,1]$\\
+  \code{PerceptronTest} & 7 & sigmoide, estabilidade numérica, soma ponderada, igualdade\\
+  \code{ModelTest} & 3 & limiar e previsão sobre valores brutos\\
+  \code{ModelFileTest} & 6 & gravação e leitura sem perdas, escrita atómica, formato\\
+  \code{MetricsTest} & 2 & MSE e matriz de confusão\\
+  \code{ConfusionMatrixTest} & 2 & \emph{accuracy} e erros\\
+  \code{ValidationMetricsTest} & 1 & três cenários medidos nos mesmos pesos\\
+  \code{LossFunctionTest} & 5 & sinais das três perdas e identificadores\\
+  \code{TrainingConfigTest} & 2 & \emph{builder} e todos os valores fora do domínio\\
+  \code{TrainingHistoryTest} & 4 & melhor época, cópias, CSV\\
+  \code{TrainerTest} & 7 & aprende um problema separável, paragens, reprodutibilidade, aquecimento\\
+  \code{AveragingTrainerTest} & 5 & média elemento a elemento, sementes dos membros, validação\\
+  \code{ArgumentsTest} & 4 & opções tipadas e erros de linha de comandos\\
+  \code{TrainingOptionsTest} & 2 & valores por omissão e perfis\\
+  \code{CliTest} & 20 & todos os comandos, \emph{holdout}, membros, validação cruzada, figuras\\
+  \code{SearchCommandTest} & 4 & pesquisa com orçamento e \emph{checkpoint}\\
+  \code{MainTest} & 2 & ponto de entrada e código de saída\\
+  \midrule
+  \code{TrainingPipeline}\allowbreak\code{IntegrationTest} & 1 & treino com os dados reais atinge a \emph{accuracy} esperada\\
+  \code{CliIntegrationTest} & 1 & \code{train} seguido de \code{predict} gera uma submissão válida\\
+\end{longtable}
+
+%=====================================================================================================
+\chapter{Código e Javadoc}
+\label{chap:codigo}
+
+O código-fonte, os testes, o modelo, os resultados e o Javadoc gerado estão no ficheiro zip
+entregue (\code{make zip}). A \cref{tab:make} resume os comandos.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabularx}{\textwidth}{@{}lX@{}}
+    \toprule
+    Comando & Descrição\\
+    \midrule
+    \code{make predict EVAL=evalX.csv} & gera \code{submission.csv} para o Kaggle\\
+    \code{make train} & treina os \MemberCount{} membros com as 1000 imagens e guarda a média\\
+    \code{make train-holdout} & o mesmo, com 200 originais reservados\\
+    \code{make cross-validate ARGS=...} & \emph{accuracy} em grupos de teste disjuntos\\
+    \code{make stress MODEL=...} & \emph{accuracy} por tipo de perturbação\\
+    \code{make experiment} & reproduz as comparações deste relatório\\
+    \code{make figures} / \code{make diagram} & figuras e diagrama de classes\\
+    \code{make verify} & formatação, análise estática, testes, cobertura, Javadoc\\
+    \code{make report} / \code{make zip} & este relatório e o ficheiro de entrega\\
+    \bottomrule
+  \end{tabularx}
+  \caption{Comandos principais do \code{Makefile}.}
+  \label{tab:make}
+\end{table}
+
+A \cref{lst:epoch} implementa as equações de otimização do \cref{chap:algoritmo}.
+
+\begin{lstlisting}[caption={Uma época de treino em mini-lotes (\code{Trainer}).},label={lst:epoch}]
+int[] order = Shuffling.permutation(epochData.size(), rng);
+double updateFraction = 1 - config.averaging();
+for (int start = 0; start < order.length; start += config.batchSize()) {
+  int end = Math.min(order.length, start + config.batchSize());
+  Arrays.fill(gradient, 0.0);
+  for (int b = start; b < end; b++) {
+    int example = order[b];
+    epochData.copyInput(example, input);
+    double y = Perceptron.sigmoid(Perceptron.dot(w, input));
+    double signal = config.loss().signal(y, epochData.target(example));
+    gradient[0] += signal;
+    for (int j = 0; j < input.length; j++) {
+      gradient[j + 1] += signal * input[j];
+    }
+  }
+  int size = end - start;
+  double rate = config.learningRate() * warmupFactor(step[0]);
+  step[0]++;
+  for (int j = 0; j < w.length; j++) {
+    double decay = j == 0 ? 0.0 : config.l2() * w[j];
+    velocity[j] = config.momentum() * velocity[j] - rate * (gradient[j] / size + decay);
+    w[j] += velocity[j];
+  }
+  if (config.averaging() > 0) {
+    for (int j = 0; j < w.length; j++) {
+      averaged[j] += updateFraction * (w[j] - averaged[j]);
+    }
+  }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Sinal de erro da perda \textit{smooth-accuracy} (\code{LossFunction}).},label={lst:loss}]
+SMOOTH_ACCURACY {
+  @Override
+  public double signal(double output, double target) {
+    if (output <= 0 || output >= 1) {
+      return 0.0;
+    }
+    double z = Math.log(output) - Math.log1p(-output);
+    double sign = target > 0.5 ? 1.0 : -1.0;
+    double loss = Perceptron.sigmoid(-SHARPNESS * sign * z);
+    return -SHARPNESS * sign * loss * (1 - loss);
+  }
+};
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Média dos pesos dos membros (\code{AveragingTrainer}).},label={lst:average}]
+public static Perceptron average(List<Perceptron> perceptrons) {
+  double[] mean = new double[perceptrons.get(0).inputSize() + 1];
+  for (Perceptron p : perceptrons) {
+    double[] w = p.weights();
+    for (int j = 0; j < w.length; j++) {
+      mean[j] += w[j] / perceptrons.size();
+    }
+  }
+  return new Perceptron(mean);
+}
+\end{lstlisting}
+
+Todas as classes e membros públicos, protegidos e de pacote têm Javadoc, verificado em cada
+\emph{build}. O Javadoc HTML está na pasta \code{javadoc/} do zip.
+
+%=====================================================================================================
+\chapter{Resultados, análise e discussão}
+\label{chap:resultados}
+
+\section{Como medimos}
+\label{sec:res-metodo}
+
+Usámos três tipos de medição, do mais rápido ao mais fiável:
+\begin{enumerate}
+  \item \textbf{Divisões 80/20 repetidas} (sementes 70 a 74): para comparar receitas de treino
+    nas mesmas divisões.
+  \item \textbf{Grupos de teste disjuntos} (validação cruzada): as 1000 imagens são repartidas em
+    5 ou 10 grupos; cada imagem é testada exatamente uma vez por um modelo que não a viu, e o
+    treino desse modelo usa uma divisão interna 90/10 dos restantes grupos para a paragem
+    antecipada. Cada ensaio de cinco grupos mede 1000 originais e 11\,000 imagens em cada cenário
+    de perturbação. É a medição mais fiável e a usada para as decisões finais.
+  \item \textbf{Modelo de avaliação}: a receita final com 200 originais reservados, medida nesses
+    200 e nas suas variantes.
+\end{enumerate}
+Com 11\,000 imagens, o erro-padrão de uma \emph{accuracy} perto de 95\% é cerca de 0,2 pontos
+percentuais (pp); diferenças menores do que isso entre duas configurações não são significativas.
+
+\section{O efeito da data augmentation}
+\label{sec:res-augmentation}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Receita de treino & Originais & Pert.\ leves & Pert.\ referência & MSE\\
+    \midrule
+    \tablefile{generated/profiles.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Efeito da data augmentation]{Receitas de treino, média de cinco divisões 80/20
+    (sementes 70 a 74). Cada divisão tem 200 originais e 2000 variantes por cenário. Medido com
+    entropia cruzada, antes da escolha da perda final.}
+  \label{tab:profiles}
+\end{table}
+
+A \cref{tab:profiles} mostra que o aumento de dados é a decisão que mais pesa. Sem ele, o
+perceptrão acerta 96\% das originais, mas só \BaselineMild{} das levemente perturbadas e
+\BaselineStandard{} das de referência: os pesos ficam ajustados à posição exata dos traços do
+conjunto de treino. Com a mistura de intensidades, os mesmos cenários sobem para \MixedMild{} e
+\MixedStandard{}, ou seja, cerca de um ponto percentual nas leves e 2,5 nas de referência. Treinar
+mais tempo (até 180 épocas) ou concentrar o aumento em deslocamentos não acrescenta nada de
+significativo.
+
+\section{Validação cruzada e escolha da perda}
+\label{sec:res-perda}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}clrrr@{}}
+    \toprule
+    Grupos & Receita & Originais & Pert.\ leves & Pert.\ referência\\
+    \midrule
+    \tablefile{generated/crossvalidation.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Validação cruzada de várias receitas]{\emph{Accuracy} em grupos de teste disjuntos
+    (sementes 201 com cinco grupos e 202 com dez), um perceptrão por grupo.}
+  \label{tab:cv}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Perda & Originais & Pert.\ leves & Pert.\ referência\\
+    \midrule
+    \tablefile{generated/loss.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Erro quadrático contra smooth-accuracy]{As duas perdas nas mesmas quatro atribuições
+    de cinco grupos (sementes 201 a 204), totais agregados de 4000 originais e 44\,000 imagens por
+    cenário de perturbação.}
+  \label{tab:loss}
+\end{table}
+
+A \cref{tab:cv} confirma, com imagens nunca vistas, as conclusões da secção anterior: as receitas
+com mistura de intensidades ficam nos 94,5--94,7\% nas perturbações leves e 87,4--88,0\% nas de
+referência; reduzir a intensidade do aumento (0,55) perde 1,5 pp nas de referência. A
+\cref{tab:loss} compara a \textit{smooth-accuracy} com o erro quadrático nas mesmas quatro
+atribuições: empatam nas originais e a \textit{smooth-accuracy} ganha nas quatro atribuições nos
+dois cenários com perturbações. A diferença é pequena (0,16--0,18 pp), mas consistente, e é a
+esperada: a \textit{smooth-accuracy} gasta o esforço do treino nos exemplos perto da fronteira, que
+são os que as perturbações empurram para o lado errado.
+
+\section{Média de pesos}
+\label{sec:res-media}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}c|rrr|rrr@{}}
+    \toprule
+    & \multicolumn{3}{c|}{Um perceptrão por grupo} & \multicolumn{3}{c}{Média de 16 por grupo}\\
+    Sementes & Orig. & Leves & Ref. & Orig. & Leves & Ref.\\
+    \midrule
+    \tablefile{generated/averaging.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Um perceptrão contra a média de 16]{Um perceptrão contra a média dos pesos de 16, em
+    quatro atribuições de cinco grupos. Cada membro da média tem a sua divisão interna 90/10.}
+  \label{tab:media}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}crrr@{}}
+    \toprule
+    Sementes por grupo & Originais & Pert.\ leves & Pert.\ referência\\
+    \midrule
+    \tablefile{generated/runs.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Escolher a melhor de várias sementes]{Escolher, em cada grupo, a semente com menor MSE
+    de validação (erro quadrático, dez grupos, semente 202).}
+  \label{tab:runs}
+\end{table}
+
+As \cref{tab:media,tab:runs} contrastam duas formas de usar várias execuções. Escolher a
+\enquote{melhor} de 3 ou 7 sementes não muda nada (\cref{tab:runs}): com 100 imagens de validação,
+a semente escolhida é a que teve a validação mais favorável, e essa vantagem não se transfere
+para o teste. Já a média de 16 perceptrões (\cref{tab:media}) melhora as originais e as
+perturbações leves nas quatro atribuições, e as de referência em três: em média
++\AverageGainOriginal{}~pp, +\AverageGainMild{}~pp e +\AverageGainStandard{}~pp. Os ganhos são
+pequenos mas têm o sinal certo em 11 das 12 comparações.
+
+A explicação é estatística. Cada membro é uma estimativa ruidosa do mesmo hiperplano ótimo; o ruído
+vem da inicialização, das variantes aleatórias e da época de paragem, e é em boa parte
+independente entre membros. A média cancela-o, como numa média de medições. Já escolher o melhor
+de vários é uma seleção pelo ruído. Com 30 membros o resultado foi igual ao de 10, o que mostra que
+a variância já está praticamente eliminada; o modelo entregue usa \MemberCount{} por segurança, o
+que custa pouco mais de um minuto de treino.
+
+\section{À procura de mais: hiperparâmetros e quantidade de dados}
+\label{sec:res-limite}
+
+Para saber se ainda havia margem, variámos um hiperparâmetro de cada vez, sempre com validação
+cruzada em duas atribuições de cinco grupos (\cref{tab:sweeps}), e medimos o efeito do número de
+imagens de treino (\cref{tab:learning}).
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{@{}lrrr@{}}
+    \toprule
+    Variação & Originais & Pert.\ leves & Pert.\ referência\\
+    \midrule
+    \tablefile{generated/sweeps.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Varrimento de hiperparâmetros]{Um perceptrão por grupo, sementes 201 e 202, cinco
+    grupos, uma variação de cada vez em relação à configuração selecionada (primeira linha).
+    Medido antes do aquecimento da taxa de aprendizagem. A \enquote{suavidade} é uma penalização
+    $\gamma\sum(w_i-w_j)^2$ entre pesos de píxeis vizinhos.}
+  \label{tab:sweeps}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}crrr@{}}
+    \toprule
+    Imagens de treino por grupo & Originais & Pert.\ leves & Pert.\ referência\\
+    \midrule
+    \tablefile{generated/learning.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Curva de aprendizagem]{Curva de aprendizagem: o mesmo ensaio com frações internas de
+    treino de 0,60 a 0,97 dos 800 originais de cada grupo.}
+  \label{tab:learning}
+\end{table}
+
+O resultado é claro: \textbf{nenhuma variação melhora de forma significativa}. Cópias por época,
+número de épocas, L2, taxa de aprendizagem, média móvel, intensidade do aumento, perda e dureza da
+perda ficam todos dentro de $\pm0{,}2$~pp da configuração de referência, a margem de ruído. A
+penalização de suavidade, que à partida devia ajudar contra deslocamentos, piora tudo e de forma
+monótona: o aumento de dados já produz pesos suaves, e forçar mais suavidade apaga detalhe útil.
+A curva de aprendizagem sobe cerca de 0,4~pp de 480 para 720 imagens e depois estabiliza: mais imagens do
+mesmo tipo quase não ajudariam.
+
+\section{Modelo final}
+\label{sec:res-final}
+
+O modelo entregue foi obtido com \code{make train}. Os \MemberCount{} membros pararam entre as épocas
+\MemberEpochMin{} e \MemberEpochMax{} (média \MemberEpochMean), com MSE de validação entre
+\MemberMseMin{} e \MemberMseMax{} (média \MemberMseMean) e \emph{accuracy} na sua validação
+perturbada entre \MemberAccMin{} e \MemberAccMax{}. Esta dispersão entre membros é precisamente o
+que a média remove (\cref{fig:membros}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.95\textwidth, height=7.5cm,
+        xlabel={Época}, ylabel={MSE},
+        ymin=0.05, ymax=0.27, xmin=0, xmax=\BestEpochs,
+        grid=major, grid style={gray!20},
+        legend pos=north east, legend cell align=left,
+        scaled y ticks=false,
+        yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+      ]
+      \addplot[thick, blue!70!black] table[x=epoch, y=train_mse, col sep=comma]
+        {../reports/raw-history.csv};
+      \addlegendentry{Treino (900 imagens + 9000 variantes)}
+      \addplot[thick, red!70!black] table[x=epoch, y=validation_mse, col sep=comma]
+        {../reports/raw-history.csv};
+      \addlegendentry{Validação (100 imagens + 1000 variantes)}
+      \addplot[dashed, gray] coordinates {(\BestEpoch,0.05) (\BestEpoch,0.27)};
+      \addlegendentry{Época guardada (\BestEpoch)}
+    \end{axis}
+  \end{tikzpicture}
+  \caption[Evolução do MSE no melhor caso]{Evolução do MSE de treino e de validação ao longo das
+    épocas para o melhor caso: o membro com menor MSE de validação (semente \BestSeed). As
+    variantes de treino e de validação são fixas e à intensidade de referência.}
+  \label{fig:mse}
+\end{figure}
+
+A \cref{fig:mse} mostra a evolução do MSE no melhor caso, como pedido no enunciado. Na época 0 os
+pesos são quase nulos, $g(z)\approx0{,}5$ para todas as imagens e o MSE é \InitialMse. Logo na
+primeira época desce para \FirstEpochMse: cada época processa 4500 imagens em cerca de 280
+atualizações, e a fronteira grosseira entre 3 e 8 aprende-se depressa. A partir daí o MSE desce
+lentamente até à época \BestEpoch, onde foram guardados os pesos (MSE de treino \BestTrainMse{} e
+de validação \BestValidationMse), e o treino termina 15 épocas depois.
+
+Dois aspetos merecem explicação. Primeiro, as curvas de treino e de validação ficam próximas e
+estabilizam ao mesmo tempo, sem a validação voltar a subir: há pouco sobreajuste, porque as
+variantes novas em cada época impedem os pesos de memorizar as imagens de treino. Segundo, a
+validação fica \emph{abaixo} do treino neste membro. Não é um erro: é um efeito de seleção. Entre
+\MemberCount{} membros escolhemos o de menor MSE de validação, ou seja, o que teve as 100 imagens de
+validação mais fáceis. Na média dos membros a validação (\MemberMseMean) fica acima do treino, como
+esperado.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.95\textwidth, height=5.2cm,
+        xlabel={Membros, ordenados pelo MSE de validação}, ylabel={MSE de validação},
+        ybar, bar width=3.5pt,
+        ymin=0.06, ymax=0.115, xtick=\empty,
+        grid=major, grid style={gray!20},
+        scaled y ticks=false,
+        yticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2},
+      ]
+      \addplot[fill=accent!60, draw=accent] table[x=rank, y=validation_mse, col sep=comma]
+        {generated/members.csv};
+    \end{axis}
+  \end{tikzpicture}
+  \caption[MSE de validação dos membros]{MSE de validação de cada um dos \MemberCount{} membros do
+    modelo entregue, cada um medido na sua própria validação.}
+  \label{fig:membros}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    Conjunto & Imagens & \emph{Accuracy}\\
+    \midrule
+    200 originais reservados & 200 & \HoldoutOriginal\\
+    Com perturbações leves & 2200 & \HoldoutMild\\
+    Com perturbações de referência & 2200 & \HoldoutStandard\\
+    \midrule
+    Validação cruzada, originais & 4000 & \AverageOriginal\\
+    Validação cruzada, perturbações leves & 44\,000 & \AverageMild\\
+    Validação cruzada, perturbações de referência & 44\,000 & \AverageStandard\\
+    \bottomrule
+  \end{tabular}
+  \caption[Desempenho em imagens nunca vistas]{Desempenho da receita final em imagens nunca
+    vistas: o modelo de avaliação (MSE \HoldoutMse{} no conjunto de referência) e a validação
+    cruzada com a média de 16 membros por grupo.}
+  \label{tab:final}
+\end{table}
+
+A \cref{tab:final} resume o desempenho esperado. As duas medições independentes concordam: cerca
+de 97--98\% nas originais, 94,7--94,8\% com perturbações leves e 87,9--88,2\% com perturbações de
+referência.
+
+\section{Robustez por tipo de perturbação}
+\label{sec:res-robustez}
+
+Para perceber \emph{onde} o modelo erra, aplicámos cada perturbação isoladamente aos 200 originais
+reservados do modelo de avaliação, com 12 variantes por imagem (2400 por cenário). A
+\cref{tab:stress} e a \cref{fig:stress} mostram o resultado.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Cenário & Imagens & \emph{Accuracy} & 3 como 8 & 8 como 3\\
+    \midrule
+    \tablefile{generated/stress.tex}
+    \bottomrule
+  \end{tabular}
+  \caption[Robustez por tipo de perturbação]{\emph{Accuracy} do modelo de avaliação por tipo de
+    perturbação, com os erros separados por direção.}
+  \label{tab:stress}
+\end{table}
+
+\pgfplotstableread[col sep=comma]{generated/perturbations.csv}\stresstable
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[
+        width=0.68\textwidth, height=8cm,
+        xbar, bar width=7pt,
+        xmin=85, xmax=100,
+        xlabel={\emph{Accuracy} (\%)},
+        y dir=reverse,
+        ytick=data,
+        yticklabels from table={\stresstable}{label},
+        yticklabel style={font=\small},
+        nodes near coords, nodes near coords style={font=\scriptsize},
+        nodes near coords align={horizontal},
+        grid=major, grid style={gray!20},
+      ]
+      \addplot[fill=accent!60, draw=accent] table[x=accuracy, y expr=\coordindex]
+        {\stresstable};
+    \end{axis}
+  \end{tikzpicture}
+  \caption[Accuracy por tipo de perturbação]{\emph{Accuracy} por tipo de perturbação (dados da
+    \cref{tab:stress}).}
+  \label{fig:stress}
+\end{figure}
+
+Há três observações importantes:
+\begin{enumerate}
+  \item \textbf{O ruído quase não afeta o modelo} (\StressNoise). A soma ponderada combina 400
+    píxeis; ruído independente em cada píxel tende a cancelar-se nessa soma, e os pesos, suavizados
+    pelo treino com variantes, não dependem de nenhum píxel isolado. A escala (\StressScale) e a
+    rotação (\StressRotation) também são bem toleradas.
+  \item \textbf{O ponto fraco são os deslocamentos} (\StressShift{} com deslocamento nos dois
+    eixos, \StressVerticalShift{} só na vertical). É a limitação mais direta de um modelo linear sobre
+    píxeis: o peso de cada posição é fixo, e um deslocamento de 1,5~px move metade do traço para
+    posições com outros pesos. Nenhuma combinação linear dos píxeis é invariante a translações.
+    O deslocamento vertical custa mais do que o horizontal porque o que distingue um 3 de um 8
+    está sobretudo na altura dos fechos dos laços.
+  \item \textbf{Os erros são assimétricos: o modelo confunde muito mais 3 com 8 do que o
+    contrário}, sobretudo com ruído (41 contra 14), espessura do traço e perturbações combinadas.
+    A razão é a forma dos dígitos: um 8 é um 3 com os laços fechados do lado esquerdo. Tudo o que
+    \emph{acrescenta} tinta --- ruído, traço mais grosso, distorções --- pode \enquote{fechar} um 3
+    e torná-lo parecido com um 8; é raro uma perturbação abrir os laços de um 8.
+\end{enumerate}
+
+Com perturbações combinadas mais fortes do que as de referência, a \emph{accuracy} desce para
+77,50\% (intensidade 1,5) e 66,85\% (intensidade 2,0), em 6000 imagens cada. A queda acelerada
+mostra que a robustez do modelo está calibrada para perturbações até à intensidade de referência,
+o que é coerente com o enunciado (perturbações \enquote{pequenas}).
+
+\section{O que o perceptrão aprendeu}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.33\textwidth]{weights.png}
+  \caption[Pesos do modelo entregue]{Os 400 pesos do modelo entregue, dispostos como uma imagem
+    $20\times20$. Cinzento médio é zero, claro são pesos positivos (a favor do 8) e escuro pesos
+    negativos (a favor do 3).}
+  \label{fig:pesos}
+\end{figure}
+
+A \cref{fig:pesos} mostra os pesos como uma imagem. As zonas claras ficam do lado esquerdo-central
+de cada metade do dígito, onde o 8 fecha os laços e o 3 é aberto; as zonas escuras ficam à volta,
+onde passam as pontas dos arcos do 3. O perceptrão aprendeu, essencialmente, um detetor de
+\enquote{laços fechados do lado esquerdo}, o que é a diferença real entre os dois dígitos. As
+manchas são largas e suaves, e não pontuais, que é o que torna o modelo tolerante a ruído e a
+pequenas rotações; mas continuam presas a posições fixas, o que explica a sensibilidade a
+deslocamentos.
+
+\section{Porque é que este é o limite do modelo}
+\label{sec:res-diagnostico}
+
+Três indicadores independentes mostram que o desempenho está limitado pelo modelo e não pelo
+treino:
+\begin{enumerate}
+  \item \textbf{O erro de treino é quase igual ao de teste.} O modelo entregue acerta 98,1\% das
+    1000 imagens com que foi treinado, e a mesma receita acerta \HoldoutOriginal{} e
+    \AverageOriginal{} em imagens nunca vistas. Quando um modelo erra quase tanto no treino como no
+    teste, não há sobreajuste a corrigir: o modelo simplesmente não consegue representar uma
+    fronteira melhor (erro de \emph{viés}, não de \emph{variância}).
+  \item \textbf{A curva de aprendizagem está plana} (\cref{tab:learning}): mais imagens do mesmo
+    tipo dariam ganhos mínimos.
+  \item \textbf{Os hiperparâmetros estão saturados} (\cref{tab:sweeps}): nenhuma das mais de vinte
+    variações sai da margem de ruído.
+\end{enumerate}
+Como termo de comparação, um classificador não linear com núcleo RBF, treinado como diagnóstico
+sobre os mesmos píxeis e divisões, atingiu 98,48\% com perturbações leves e 97,35\% com
+perturbações de referência. A diferença de cerca de 3,6 e 9,4~pp para o perceptrão é o custo da
+fronteira linear imposta pelo enunciado. Sem pré-processamento nem mais neurónios, a única forma
+de a reduzir seria tornar os pesos invariantes a deslocamentos, o que uma função linear dos píxeis
+não consegue.
+
+\section{Desempenho esperado no Kaggle}
+
+O conjunto do Kaggle tem perturbações \enquote{pequenas} que não conhecemos. Os três cenários
+delimitam o resultado: perto de 98\% se as perturbações forem muito ligeiras, cerca de 94,8\% se
+forem como as leves e cerca de 88\% se tiverem a intensidade de referência. O cenário leve é, a
+nosso ver, o mais provável. Os erros restantes concentram-se em dígitos deslocados e em 3
+\enquote{fechados} por tinta a mais, os casos em que a fronteira linear não chega.
+
+%=====================================================================================================
+\chapter{Conclusões}
+\label{chap:conclusoes}
+
+O trabalho implementou o perceptrão pedido --- uma única unidade sigmoide com 401 pesos sobre os
+400 píxeis brutos --- e levou-o, tanto quanto as medições permitem afirmar, ao limite do que esse
+modelo consegue. As principais conclusões são:
+
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+  \item \textbf{Um único perceptrão separa bem os 3 dos 8 limpos, mas não as versões
+    perturbadas.} Em imagens nunca vistas, a receita final acerta 97--98\% das originais, cerca de
+    94,8\% das levemente perturbadas e cerca de 88\% das perturbadas à intensidade de referência.
+    A distância entre estes números é a distância entre o problema do conjunto de dados e o
+    problema do Kaggle.
+
+  \item \textbf{O aumento de dados foi a decisão mais importante.} Sem pré-processamento, a única
+    maneira de o modelo tolerar perturbações é vê-las durante o treino. Gerar variantes novas em
+    cada época, com uma mistura de intensidades, subiu a \emph{accuracy} perturbada em cerca de 1
+    (leves) e 2,5 (referência) pontos percentuais, sem custo nas imagens originais.
+
+  \item \textbf{Treinar diretamente para a accuracy ajuda um pouco.} A perda
+    \textit{smooth-accuracy}, que aproxima o erro 0--1, foi melhor do que o erro quadrático nas
+    quatro atribuições de grupos com perturbações, porque concentra o treino nos exemplos perto da
+    fronteira.
+
+  \item \textbf{A média de pesos é melhor do que escolher a melhor semente.} Escolher a semente
+    com menor MSE de validação é escolher pelo ruído e não melhora o teste; fazer a média dos pesos
+    de vários perceptrões cancela esse ruído, melhora em 11 de 12 comparações e permite usar as 1000
+    imagens sem perder a paragem antecipada. Por a média de perceptrões ser um perceptrão, a
+    restrição do enunciado mantém-se.
+
+  \item \textbf{O limite é a fronteira linear, não o treino.} Erro de treino igual ao de teste,
+    curva de aprendizagem plana e mais de vinte variações de hiperparâmetros sem efeito mostram
+    que não há margem relevante a ganhar com mais treino, mais épocas ou outros hiperparâmetros.
+    O ponto fraco são os deslocamentos: nenhuma função linear dos píxeis é invariante a
+    translações.
+
+  \item \textbf{Os erros têm uma explicação geométrica.} O modelo aprendeu a detetar o fecho dos
+    laços do lado esquerdo; por isso, perturbações que acrescentam tinta transformam 3 em 8 muito
+    mais vezes do que o contrário.
+
+  \item \textbf{Medir bem foi tão importante como treinar bem.} Os ganhos em jogo nas últimas
+    decisões são de décimas de ponto percentual, da mesma ordem do ruído de uma divisão 80/20.
+    Só a validação cruzada com dezenas de milhares de imagens perturbadas, repetida em várias
+    atribuições, permitiu distinguir melhorias reais de flutuações, e evitou adotar alterações
+    que pareciam boas numa só divisão.
+\end{enumerate}
+
+\paragraph{Limitações.} As perturbações de avaliação são simuladas com o gerador do enunciado; se as
+do Kaggle forem de outro tipo, os números reais podem afastar-se dos medidos. A seleção da receita
+usou estas mesmas simulações, o que pode tornar as estimativas ligeiramente otimistas.
+
+\paragraph{Trabalho futuro.} Dentro das regras, o que poderia ainda ajudar é escolher a mistura de
+intensidades do treino com base no resultado público do Kaggle, se forem permitidas várias
+submissões. Fora delas, o caminho natural seria abandonar a fronteira linear: uma camada escondida
+ou um classificador com núcleo, ou características invariantes a deslocamentos, resolveriam a
+principal fonte de erro identificada neste trabalho.
+
+%=====================================================================================================
+\chapter{Referências e ferramentas de IA}
+\label{chap:ferramentas}
+
+\section{Ferramentas de IA}
+
+O desenvolvimento usou assistentes de programação baseados em IA:
+\begin{itemize}
+  \item \textbf{Claude Code} (Anthropic)~\cite{claude}, para escrever o código inicial, os testes,
+    o \code{Makefile} e a integração contínua, para a média de pesos, o aquecimento da taxa de
+    aprendizagem e as experiências finais, e para redigir este relatório e o diagrama de classes;
+  \item \textbf{Codex} (OpenAI), para a passagem a píxeis brutos, a perda
+    \textit{smooth-accuracy}, a auditoria por perturbação, a validação cruzada e a pesquisa
+    prolongada em Docker.
+\end{itemize}
+As decisões de âmbito foram tomadas pelo grupo. Todos os números deste relatório resultam da
+execução do código entregue e são lidos diretamente dos ficheiros de resultados.
+
+\section{Outras ferramentas}
+
+OpenJDK 21/25, GNU Make, JUnit 6, JaCoCo, google-java-format, Checkstyle, PMD, SpotBugs, Git,
+GitHub Actions, Docker, draw.io e \LaTeX{} (pgfplots).
+
+\printbibliography[heading=bibintoc,title={Referências bibliográficas}]
+
+\end{document}
