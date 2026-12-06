@@ -40,7 +40,7 @@ MODEL ?= models/model-raw.properties
 EVAL ?= evalX.csv
 SUBMISSION ?= submission.csv
 MEMBERS ?= 64
-HOLDOUT_MODEL ?= models/model-holdout.properties
+HOLDOUT_MODEL ?= reports/holdout-model.properties
 ARGS ?=
 TRAIN_SECONDS ?= 604800
 MAX_RUNS ?= 2147483647
@@ -53,7 +53,7 @@ ZIP_NAME := $(GROUP)-Problem4.zip
 
 .PHONY: help deps compile compile-tests format format-check checkstyle pmd spotbugs lint \
         test unit-test integration-test coverage javadoc jar verify ci \
-        train train-holdout search predict evaluate stress experiment cross-validate preview figures report zip clean distclean \
+        train train-holdout search predict evaluate stress experiment cross-validate preview figures diagram report zip clean distclean \
         docker-train docker-stop docker-status docker-export docker-smoke
 
 help: ## List the available targets
@@ -202,8 +202,12 @@ docker-smoke: ## Verify that the container can train and export a checkpoint
 	  COMPOSE_PROJECT_NAME="$$project" $(MAKE) docker-status; \
 	  COMPOSE_PROJECT_NAME="$$project" $(MAKE) docker-export EXPORT="$$file"
 
-report: ## Build the report PDF
-	$(PYTHON) report/generate_report.py
+diagram: ## Export the draw.io class diagram to PDF
+	drawio --export --format pdf --crop --output docs/class-diagram.pdf docs/class-diagram.drawio
+
+report: ## Build the report PDF (LaTeX; tables are generated from the CSV results)
+	$(PYTHON) report/build_tables.py
+	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error relatorio.tex
 
 zip: report javadoc jar ## Build the submission zip (report, code, tests, javadoc, model)
 	PYTHON="$(PYTHON)" bash scripts/package-submission.sh "$(ZIP_NAME)" "$(APP_JAR)" "$(BUILD)/javadoc"

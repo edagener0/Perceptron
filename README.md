@@ -26,7 +26,7 @@ sha256sum. O projeto descarrega as versões fixadas e verifica a soma SHA-256 de
 | `make stress` | Mede o modelo guardado por perturbação e conta os erros de 3 para 8 e de 8 para 3. |
 | `make verify` | Executa formatação, análise estática, testes, cobertura por classe, Javadoc e build do JAR. |
 | `make javadoc` | Gera a referência Java em `build/javadoc/index.html`. |
-| `make report` | Gera `report/relatorio.pdf` com Python 3 e ReportLab. |
+| `make report` | Gera `report/relatorio.pdf` com LaTeX (latexmk, pgfplots, biblatex); as tabelas vêm dos CSV em `reports/`. |
 | `make zip` | Empacota o relatório, o código, os testes, o Javadoc, o modelo e o JAR. |
 
 Para gerar o ficheiro Kaggle com o [modelo treinado](models/model-raw.properties), coloca
@@ -46,7 +46,7 @@ O [modelo entregue](models/model-raw.properties) é a média dos pesos de 64 per
 treina com 90% das 1 000 imagens e usa os outros 10% para a paragem antecipada, numa divisão
 diferente. Como a saída só depende dos pesos através de `z = w · x`, a média é outra vez um único
 perceptrão com 401 pesos. Reduz a variância entre execuções e aproveita todas as imagens. O
-[modelo de avaliação](models/model-holdout.properties) usa a mesma receita com 20% dos originais
+[modelo de avaliação](reports/holdout-model.properties) usa a mesma receita com 20% dos originais
 reservados e guarda a exatidão nesses originais.
 
 | Receita, quatro atribuições de cinco grupos | Originais | Perturbações leves | Perturbações padrão |
@@ -146,7 +146,7 @@ de entrega usa o limiar 0,50.
 ### Robustez por perturbação
 
 O modelo entregue usou todas as imagens no treino, por isso a auditoria usa o modelo de
-avaliação. `make stress MODEL=models/model-holdout.properties ARGS='--copies 12'` compara-o nos 200
+avaliação. `make stress MODEL=reports/holdout-model.properties ARGS='--copies 12'` compara-o nos 200
 originais reservados e em 2 400 cópias por cenário. Reproduz a divisão reservada, por defeito com
 semente 42 e fração 0,8. O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas
 as direções de erro.
@@ -160,7 +160,7 @@ as direções de erro.
 | Perturbações combinadas | 87,58% | 170 | 128 |
 
 Para simular perturbações mais fortes, usa
-`make stress MODEL=models/model-holdout.properties ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
+`make stress MODEL=reports/holdout-model.properties ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
 sementes 642 a 644, o modelo de avaliação teve 77,50% com intensidade combinada 1,5 e 66,85% com
 intensidade 2,0. Cada valor agrega 6 000 cópias sintéticas dos 200 originais reservados.
 
