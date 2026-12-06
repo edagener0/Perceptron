@@ -23,7 +23,7 @@ paired_stress() {
   local split
   for split in {70..74}; do
     "${main[@]}" train --loss cross-entropy --augment-profile "$profile" --split-seed "$split" \
-      --seed "$split" --runs 1 \
+      --seed "$split" --members 1 --holdout 0.2 \
       --model "$work/model.properties" --history "$work/history.csv" --runs-report "$work/runs.csv" >&2
     "${main[@]}" stress --model "$work/model.properties" --split-seed "$split" --seed "$((split + 772))" \
       | tr -d '\r' | awk -v profile="$profile" -v seed="$split" 'NR > 1 {print profile "," seed "," $0}'
@@ -59,7 +59,12 @@ cross_validation() {
   paired_stress shift-focused
 } > "$work/paired-stress.csv"
 
-"${main[@]}" stress --copies 12 | tr -d '\r' > "$work/perturbations.csv"
+# The saved model uses every image, so robustness is measured on the same recipe trained with the
+# stress command's 20% held out.
+"${main[@]}" train --members 64 --holdout 0.2 --model "$work/holdout.properties" \
+  --history "$work/holdout-history.csv" --runs-report "$work/holdout-runs.csv" >&2
+"${main[@]}" stress --model "$work/holdout.properties" --copies 12 | tr -d '\r' \
+  > "$work/perturbations.csv"
 
 {
   printf 'profile,split_seed,folds,fold,original_correct,original_count,original_accuracy,mild_correct,mild_count,mild_accuracy,standard_correct,standard_count,standard_accuracy\n'
@@ -85,4 +90,13 @@ cross_validation() {
       | grep ',total,'
   done
 } > "$work/loss-comparison.csv"
-mv -- "$work/"{raw,paired-stress,perturbations,cross-validation,loss-comparison}.csv "$output/"
+# One perceptron against the mean of sixteen, each with its own internal split, per fold.
+{
+  printf 'profile,split_seed,folds,fold,original_correct,original_count,original_accuracy,mild_correct,mild_count,mild_accuracy,standard_correct,standard_count,standard_accuracy\n'
+  for seed in 201 202 203 204; do
+    cross_validation single "$seed" 5 | grep ',total,'
+    cross_validation average-16 "$seed" 5 --members 16 | grep ',total,'
+  done
+} > "$work/averaging.csv"
+mv -- "$work/"{raw,paired-stress,perturbations,cross-validation,loss-comparison,averaging}.csv \
+  "$output/"

@@ -19,7 +19,8 @@ sha256sum. O projeto descarrega as versões fixadas e verifica a soma SHA-256 de
 
 | Comando | Resultado |
 | --- | --- |
-| `make train` | Treina três sementes numa divisão estratificada 80/20 e guarda o menor MSE de validação. |
+| `make train` | Treina 64 perceptrões, cada um com a sua divisão 90/10 das 1 000 imagens, e guarda a média dos pesos. |
+| `make train-holdout` | A mesma receita com 20% dos originais reservados, para medir o modelo em imagens nunca vistas. |
 | `make experiment` | Repete a comparação em cinco divisões, com sementes 70 a 74. |
 | `make cross-validate` | Testa cada imagem original uma vez, com conjuntos internos para treino e paragem antecipada. |
 | `make stress` | Mede o modelo guardado por perturbação e conta os erros de 3 para 8 e de 8 para 3. |
@@ -41,11 +42,29 @@ O resultado é `submission.csv`, com cabeçalho `id,label`, IDs a começar em 0 
 
 ## Como medimos e treinamos
 
+O [modelo entregue](models/model-raw.properties) é a média dos pesos de 64 perceptrões. Cada um
+treina com 90% das 1 000 imagens e usa os outros 10% para a paragem antecipada, numa divisão
+diferente. Como a saída só depende dos pesos através de `z = w · x`, a média é outra vez um único
+perceptrão com 401 pesos. Reduz a variância entre execuções e aproveita todas as imagens. O
+[modelo de avaliação](models/model-holdout.properties) usa a mesma receita com 20% dos originais
+reservados e guarda a exatidão nesses originais.
+
+| Receita, quatro atribuições de cinco grupos | Originais | Perturbações leves | Perturbações padrão |
+| --- | ---: | ---: | ---: |
+| Um perceptrão por grupo | 96,90% | 94,55% | 87,75% |
+| Média de 16 perceptrões por grupo | 97,18% | 94,69% | 87,88% |
+
+Os [resultados por atribuição](reports/experiments/averaging.csv) mostram a média à frente nos
+originais e nas perturbações leves nas quatro atribuições e nas padrão em três. Os varrimentos de
+cópias por época, épocas, L2, taxa de aprendizagem, média móvel, intensidade e dureza da perda
+ficaram todos dentro de ±0,2 pontos percentuais: o perceptrão sobre píxeis brutos está perto do
+limite da sua fronteira linear.
+
 A divisão é feita nos originais, antes de criar variantes. O treino usa uma aproximação suave do
-erro de classificação (`smooth-accuracy`), mini-lotes, momentum, regularização L2 e uma média móvel
-dos pesos. Em cada época são criadas quatro variantes
+erro de classificação (`smooth-accuracy`), mini-lotes, momentum, regularização L2, uma média móvel
+dos pesos e um aquecimento linear da taxa de aprendizagem nas primeiras 250 atualizações. Em cada época são criadas quatro variantes
 por original de treino. A paragem antecipada usa o MSE num conjunto de validação fixo.
-O [histórico](reports/raw-history.csv) inclui o MSE de treino e validação por época. A
+O [histórico](reports/raw-history.csv) inclui o MSE de treino e validação por época do membro com menor MSE de validação. A
 [comparação](reports/experiments/raw.csv) usa os mesmos cinco conjuntos de validação para todos os
 perfis e inclui uma experiência com até 180 épocas. Cada variante de treino tem uma
 probabilidade de 25% de usar intensidade leve, 40% de usar a intensidade configurada e 35%
@@ -126,22 +145,23 @@ de entrega usa o limiar 0,50.
 
 ### Robustez por perturbação
 
-`make stress ARGS='--copies 12'` compara o modelo guardado nos 200 originais reservados e em
-2 400 cópias por cenário. Reproduz a divisão de treino, por defeito com semente 42 e fração 0,8.
-Para um modelo treinado com outros valores, passa os mesmos `--split-seed` e `--train-fraction`.
-O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas as direções de erro.
+O modelo entregue usou todas as imagens no treino, por isso a auditoria usa o modelo de
+avaliação. `make stress MODEL=models/model-holdout.properties ARGS='--copies 12'` compara-o nos 200
+originais reservados e em 2 400 cópias por cenário. Reproduz a divisão reservada, por defeito com
+semente 42 e fração 0,8. O [CSV da auditoria](reports/experiments/perturbations.csv) inclui ambas
+as direções de erro.
 
 | Cenário | Exatidão | 3 → 8 | 8 → 3 |
 | --- | ---: | ---: | ---: |
-| Originais | 98,50% | 3 | 0 |
-| Rotação | 96,42% | 65 | 21 |
-| Deslocamento nos dois eixos | 90,71% | 130 | 93 |
-| Ruído isolado | 97,75% | 40 | 14 |
-| Perturbações combinadas | 87,46% | 172 | 129 |
+| Originais | 98,00% | 4 | 0 |
+| Rotação | 96,29% | 58 | 31 |
+| Deslocamento nos dois eixos | 90,50% | 130 | 98 |
+| Ruído isolado | 97,71% | 41 | 14 |
+| Perturbações combinadas | 87,58% | 170 | 128 |
 
 Para simular perturbações mais fortes, usa
-`make stress ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
-sementes 642 a 644, o modelo guardado teve 77,42% com intensidade combinada 1,5 e 66,70% com
+`make stress MODEL=models/model-holdout.properties ARGS='--copies 10 --seed 642 --combined-intensity 1.5'`. Nos três ensaios com
+sementes 642 a 644, o modelo de avaliação teve 77,50% com intensidade combinada 1,5 e 66,85% com
 intensidade 2,0. Cada valor agrega 6 000 cópias sintéticas dos 200 originais reservados.
 
 O perfil `shift-focused` usa 60% de cópias deslocadas até 1,5 px por eixo e 40% da mistura.

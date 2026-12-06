@@ -15,9 +15,9 @@ cp README.md Makefile Dockerfile compose.yaml .dockerignore "$group/"
 cp docs/Problem4-Perceptron-1.pdf "$group/docs/"
 cp report/generate_report.py "$group/report/"
 cp report/relatorio.pdf "$group/"
-cp models/model-raw.properties "$group/models/"
-cp reports/{raw-history,raw-runs}.csv "$group/reports/"
-cp reports/experiments/{raw,paired-stress,perturbations,cross-validation,cross-validation-runs,loss-comparison}.csv \
+cp models/model-raw.properties models/model-holdout.properties "$group/models/"
+cp reports/{raw-history,raw-runs,holdout-history,holdout-runs}.csv "$group/reports/"
+cp reports/experiments/{raw,paired-stress,perturbations,cross-validation,cross-validation-runs,loss-comparison,averaging}.csv \
   "$group/reports/experiments/"
 cp -R "$javadoc" "$group/javadoc"
 cp "$jar" "$group/perceptron.jar"

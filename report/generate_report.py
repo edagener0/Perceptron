@@ -160,11 +160,14 @@ def generate() -> None:
     }
     stress = rows("reports/experiments/perturbations.csv")
     paired_stress = rows("reports/experiments/paired-stress.csv")
-    model = (ROOT / "models/model-raw.properties").read_text(encoding="utf-8").splitlines()
-    metrics = dict(line.split("=", 1) for line in model if line.startswith("validation."))
+    holdout = (ROOT / "models/model-holdout.properties").read_text(encoding="utf-8").splitlines()
+    metrics = dict(line.split("=", 1) for line in holdout if line.startswith("validation."))
+    averaging = rows("reports/experiments/averaging.csv")
     extended = next(row for row in comparison if row["profile"] == "extended")
-    best = min(runs, key=lambda row: float(row["validation_mse"]))
-    best_epoch = int(best["best_epoch"])
+    first = min(runs, key=lambda row: float(row["validation_mse"]))
+    best_epoch = int(first["best_epoch"])
+    member_mse = [float(row["validation_mse"]) for row in runs]
+    member_epochs = [int(row["best_epoch"]) for row in runs]
     result_table = [["Treino", "Originais", "Pert. leves", "Pert. padrão", "MSE padrão"]]
     names = {
         "baseline": "Sem aumento",
@@ -181,11 +184,27 @@ def generate() -> None:
             percent(row["mild_accuracy"]), percent(row["augmented_accuracy"]),
             decimal(row["validation_mse"], 5),
         ])
-    run_table = [["Semente", "Época", "MSE treino", "MSE validação", "Exatidão"]]
-    for row in runs:
-        run_table.append([
-            row["seed"], row["best_epoch"], decimal(row["train_mse"], 6),
-            decimal(row["validation_mse"], 6), percent(row["validation_accuracy"]),
+    member_accuracy = [float(row["validation_accuracy"]) for row in runs]
+    run_table = [
+        ["Membros", "Melhor época", "MSE validação", "Exatidão validação"],
+        [
+            str(len(runs)),
+            f"{min(member_epochs)} a {max(member_epochs)} "
+            f"(média {decimal(sum(member_epochs) / len(runs), 1)})",
+            f"{decimal(min(member_mse), 4)} a {decimal(max(member_mse), 4)}",
+            f"{percent(min(member_accuracy))} a {percent(max(member_accuracy))}",
+        ],
+    ]
+
+    def averaging_score(profile: str, scenario: str) -> str:
+        results = [row for row in averaging if row["profile"] == profile]
+        return percent(sum(int(row[f"{scenario}_correct"]) for row in results)
+                       / sum(int(row[f"{scenario}_count"]) for row in results))
+
+    averaging_table = [["Receita por grupo", "Originais", "Pert. leves", "Pert. padrão"]]
+    for profile, label in (("single", "Um perceptrão"), ("average-16", "Média de 16 perceptrões")):
+        averaging_table.append([
+            label, *(averaging_score(profile, kind) for kind in ("original", "mild", "standard")),
         ])
 
     validation_table = [["Grupos", "Receita", "Originais", "Pert. leves", "Pert. padrão"]]
@@ -251,8 +270,12 @@ def generate() -> None:
         paragraph(
             "Implementámos em Java um perceptrão com uma unidade sigmoide para reconhecer os "
             "dígitos manuscritos 3 e 8. O classificador usa os 400 píxeis brutos e 401 pesos "
-            "incluindo o viés. Na divisão que serviu para selecionar o modelo guardado, "
-            f"a exatidão foi {decimal(metrics['validation.original_percent'], 2)}% nos originais, "
+            "incluindo o viés, sem qualquer pré-processamento: cada valor entra tal como está "
+            "no CSV. O modelo entregue é a média dos pesos de 64 perceptrões treinados com "
+            "aumento de dados, cada um com a sua divisão treino/validação das 1 000 imagens e a "
+            "sua paragem antecipada; a média continua a ser uma única unidade sigmoide. "
+            "Com a mesma receita e 200 originais nunca vistos no treino, a exatidão foi "
+            f"{decimal(metrics['validation.original_percent'], 2)}% nos originais, "
             f"{decimal(metrics['validation.mild_percent'], 2)}% com perturbações leves e "
             f"{decimal(metrics['validation.standard_percent'], 2)}% à intensidade padrão."
         ),
@@ -290,10 +313,10 @@ def generate() -> None:
         ),
         paragraph("Treino e seleção", "subhead"),
         paragraph(
-            "A divisão estratificada reserva 200 imagens para validação e 800 para treino, "
-            "com a semente 42. A cada época, o gerador cria quatro variantes por imagem "
-            "de treino. As perturbações incluem alterações de geometria, espessura e ruído, "
-            "bem como distorção elástica [3]. Cada época percorre 4 000 exemplos. "
+            "Cada perceptrão treinado (membro) usa uma divisão estratificada própria: 90% das "
+            "imagens para ajustar os pesos e 10% para a paragem antecipada. A cada época, o "
+            "gerador cria quatro variantes por imagem de treino. As perturbações incluem "
+            "alterações de geometria, espessura e ruído, bem como distorção elástica [3]. "
             "Os conjuntos fixos de monitorização contêm os originais das respetivas "
             "divisões e dez variantes por imagem."
         ),
@@ -303,12 +326,13 @@ def generate() -> None:
             ["Taxa de aprendizagem e mini-lote", "0,03 e 16 exemplos"],
             ["Momentum e regularização L2", "0,9 e 0,0003"],
             ["Retenção na média dos pesos", "0,99 por mini-lote"],
+            ["Aquecimento da taxa de aprendizagem", "linear nas primeiras 250 atualizações"],
             ["Intervalo inicial dos pesos", "[-0,01, 0,01], distribuição uniforme"],
             ["Limite e paciência", "70 épocas e 15 épocas"],
             ["Melhoria mínima contabilizada", "0,000001 no MSE"],
             ["Intensidade de geometria e ruído", "0,82 e 0,75"],
             ["Perfil de aumento", "25% leve, 40% configurado, 35% padrão"],
-            ["Sementes de treino", "1, 2 e 3"],
+            ["Membros da média", "64, sementes 1 a 64, divisões 90/10"],
         ], [253, 226]),
         Spacer(1, 8),
         paragraph(
@@ -319,9 +343,27 @@ def generate() -> None:
         paragraph(
             "Após cada mini-lote, a média móvel retém 99% da média anterior e incorpora 1% "
             "dos pesos atuais. As métricas por época usam essa média. A paragem antecipada "
-            "acompanha o MSE de validação [4]. As três execuções partilham a mesma validação "
-            "e o modelo guardado corresponde ao menor MSE. Os buffers de entrada e gradiente "
-            "são reutilizados durante o treino."
+            "acompanha o MSE de validação de cada membro [4]."
+        ),
+        paragraph(
+            "Sem aquecimento, alguns membros saturavam a sigmoide numa só classe nas primeiras "
+            "épocas (MSE perto de 0,47) e só recuperavam algumas épocas depois: o sinal da "
+            "perda suave chega a ser o dobro do da entropia cruzada e o momentum amplifica o "
+            "primeiro passo. A taxa de aprendizagem passou a crescer linearmente durante as "
+            "primeiras 250 atualizações, cerca de uma época. A exatidão em validação cruzada "
+            "ficou igual e as curvas deixaram de ter esse colapso inicial."
+        ),
+        paragraph("Média de pesos de vários perceptrões", "subhead"),
+        paragraph(
+            "Como a saída só depende dos pesos através de z = w · x, a média dos pesos de "
+            "vários perceptrões é outra vez um perceptrão com 401 pesos: na previsão não há "
+            "nenhuma diferença face a um perceptrão treinado uma única vez. A média reduz a "
+            "variância causada pela inicialização, pelas variantes aleatórias e pela época "
+            "escolhida na paragem antecipada [8]. Como cada membro reserva uma parte diferente "
+            "das imagens, todas as 1 000 imagens contribuem para os pesos entregues, sem que "
+            "nenhum membro perca a sua validação. O mesmo treino com 20% dos originais "
+            "reservados (<font name='Courier'>make train-holdout</font>) mede os pesos em "
+            "imagens que nenhum membro viu."
         ),
         paragraph("Pesquisa prolongada", "subhead"),
         paragraph(
@@ -333,20 +375,28 @@ def generate() -> None:
         PageBreak(),
         paragraph("Resultados e discussão", "heading"),
         paragraph(
-            f"A execução selecionada usou a semente <b>{best['seed']}</b>. Os pesos foram "
-            f"guardados na época <b>{best_epoch}</b>, com MSE de treino "
-            f"<b>{decimal(best['train_mse'], 6)}</b> e MSE de validação "
-            f"<b>{decimal(best['validation_mse'], 6)}</b>."
+            f"O membro com menor MSE de validação (semente <b>{first['seed']}</b>) guardou os "
+            "pesos da época "
+            f"<b>{best_epoch}</b>, com MSE de treino <b>{decimal(first['train_mse'], 6)}</b> e "
+            f"MSE de validação <b>{decimal(first['validation_mse'], 6)}</b>. A Figura 1 "
+            "mostra a evolução do MSE desse membro, o melhor caso; os restantes têm curvas "
+            "semelhantes."
         ),
         mse_chart(history, best_epoch),
         paragraph(
-            "Figura 1. Evolução do MSE de treino e validação para a execução selecionada. "
+            "Figura 1. Evolução do MSE de treino e validação do membro com menor MSE de "
+            "validação. A validação fica abaixo do treino porque este membro foi escolhido "
+            "precisamente pela sua validação de 100 originais, a mais fácil das 64. "
             "A época 0 mostra os pesos antes da primeira atualização. A linha tracejada "
             "marca a época dos pesos guardados.",
             "caption",
         ),
-        table(run_table, [67, 63, 107, 125, 117]),
-        paragraph("Tabela 1. Comparação das três sementes na mesma divisão 80/20.", "caption"),
+        table(run_table, [70, 140, 120, 140]),
+        paragraph(
+            "Tabela 1. Intervalo de valores dos 64 membros do modelo entregue, cada um "
+            "medido na sua própria validação.",
+            "caption",
+        ),
         table(result_table, [108, 80, 90, 106, 95]),
         paragraph(
             "Tabela 2. Médias das cinco divisões 80/20 com sementes 70 a 74. Nas duas colunas "
@@ -355,7 +405,7 @@ def generate() -> None:
             "caption",
         ),
         paragraph(
-            "Na divisão de seleção do modelo guardado, a exatidão foi "
+            "Com a receita de entrega e os 200 originais reservados, a exatidão foi "
             f"{decimal(metrics['validation.original_percent'], 2)}% nos originais, "
             f"{decimal(metrics['validation.mild_percent'], 2)}% sob perturbações leves e "
             f"{decimal(metrics['validation.standard_percent'], 2)}% sob perturbações padrão. "
@@ -387,6 +437,23 @@ def generate() -> None:
             f"{average_loss_score('smooth-accuracy', 'standard')} no cenário padrão face à "
             "perda quadrática. A perda suave foi escolhida para a entrega."
         ),
+        paragraph("Média de pesos", "subhead"),
+        table(averaging_table, [180, 95, 95, 95]),
+        paragraph(
+            "Tabela 4. Um perceptrão por grupo contra a média de 16, nas mesmas quatro "
+            "atribuições de cinco grupos (sementes 201 a 204) e com perda suave. Cada membro "
+            "da média usa uma divisão interna 90/10 diferente.",
+            "caption",
+        ),
+        paragraph(
+            "A média melhorou os originais e as perturbações leves nas quatro atribuições e as "
+            "perturbações padrão em três delas. Com 30 membros o resultado foi igual ao "
+            "de 10, pelo que 64 membros chegam para estabilizar os pesos. Varrimentos de "
+            "cópias por época (4 a 16), épocas (até 200), L2, taxa de aprendizagem, média "
+            "móvel, intensidade do aumento e dureza da perda suave ficaram todos dentro de "
+            "±0,2 pontos percentuais, a variação entre atribuições. Estes resultados indicam "
+            "que o perceptrão sobre píxeis brutos está perto do limite da sua fronteira linear."
+        ),
         paragraph(
             "Os ensaios com espelhamento, maior peso para estilos difíceis, mistura de previsões "
             "de treino e verificação com outras intensidades deram ganhos pequenos ou trocaram "
@@ -414,13 +481,14 @@ def generate() -> None:
         ),
         table(stress_table, [193, 72, 81, 65, 68]),
         paragraph(
-            "Tabela 4. Auditoria do modelo guardado na divisão de semente 42. A linha de "
-            "perturbações combinadas usa apenas cópias e uma semente distinta da "
-            "monitorização da Tabela 2.", "caption",
+            "Tabela 5. Auditoria do modelo de avaliação (receita de entrega com os 200 "
+            "originais da divisão de semente 42 reservados). A linha de perturbações "
+            "combinadas usa apenas cópias e uma semente distinta da monitorização da "
+            "Tabela 2.", "caption",
         ),
         paragraph(
-            "Ao aumentar a intensidade combinada do gerador para 1,5 e 2,0, o modelo "
-            "obteve 77,42% e 66,70% respetivamente. Cada valor agrega 6 000 cópias dos "
+            "Ao aumentar a intensidade combinada do gerador para 1,5 e 2,0, o modelo de "
+            "avaliação obteve 77,50% e 66,85% respetivamente. Cada valor agrega 6 000 cópias dos "
             "mesmos 200 originais. A opção <font name='Courier'>--combined-intensity</font> "
             "controla esta simulação."
         ),
@@ -454,19 +522,20 @@ def generate() -> None:
         paragraph("Testes, código e conclusões", "heading"),
         paragraph("Testes unitários e de integração", "subhead"),
         paragraph(
-            "A execução local com JUnit obteve 120 testes bem-sucedidos, com 100% de cobertura "
-            "JaCoCo das 44 classes. A suite verifica a "
+            "A execução local com JUnit obteve 128 testes bem-sucedidos (126 unitários e 2 de "
+            "integração), com 100% de cobertura JaCoCo das 47 classes. A suite verifica a "
             "leitura e escrita CSV, a codificação de etiquetas, a sigmoide, as métricas, as "
             "perturbações, a média móvel e a seleção dos pesos. Há testes para a preservação "
             "dos valores brutos, a seleção do perfil de aumento, o relatório por perturbação "
-            "e a retoma do melhor checkpoint. "
+            "a retoma do melhor checkpoint e a média de pesos dos membros. "
             "Os testes de integração exercitam treino, gravação, carregamento "
             "e previsão nos dados fornecidos."
         ),
         paragraph("Código, Javadoc e reprodução", "subhead"),
         paragraph(
             "O pacote inclui código, testes e Javadoc para Java 21. "
-            "<font name='Courier'>make train</font> reproduz o treino final e "
+            "<font name='Courier'>make train</font> reproduz o treino final, "
+            "<font name='Courier'>make train-holdout</font> o modelo de avaliação e "
             "<font name='Courier'>make experiment</font> reproduz a comparação. "
             "Os registos estão em <font name='Courier'>reports/</font>."
         ),
@@ -482,7 +551,10 @@ def generate() -> None:
         paragraph("Conclusões", "subhead"),
         paragraph(
             "O aumento de dados melhorou a robustez local. A mistura deu um ganho pequeno "
-            "face à intensidade fixa anterior. Uma experiência de diagnóstico com um "
+            "face à intensidade fixa anterior, e a média de pesos de vários perceptrões deu "
+            "um ganho pequeno mas consistente nos originais, aproveitando as 1 000 imagens. "
+            "Os restantes hiperparâmetros já não alteram o resultado de forma mensurável. "
+            "Uma experiência de diagnóstico com um "
             "classificador RBF sobre os mesmos píxeis e divisões atingiu 98,48% no cenário "
             "leve e 97,35% no padrão. Este resultado ajuda a medir o efeito da fronteira "
             "linear imposta pelo perceptrão. A exatidão oficial será medida no Kaggle."
@@ -519,9 +591,16 @@ def generate() -> None:
             "in Binary Classification. <i>ICML</i>, PMLR 28(3), 1085–1093."
         ),
         paragraph(
+            "[8] Polyak, B. T. e Juditsky, A. B. (1992). Acceleration of Stochastic "
+            "Approximation by Averaging. <i>SIAM Journal on Control and Optimization</i>, "
+            "30(4), 838–855. DOI 10.1137/0330046."
+        ),
+        paragraph(
             "O projeto de partida regista o uso do Claude Code (Anthropic). A revisão usou "
             "o Codex (OpenAI) para trabalhar com píxeis brutos, testar configurações, "
-            "implementar a exportação de checkpoints e atualizar o relatório."
+            "implementar a exportação de checkpoints e atualizar o relatório. O Claude Code "
+            "foi usado de novo para testar mais configurações, implementar a média de pesos "
+            "e atualizar o relatório."
         ),
     ]
     document = SimpleDocTemplate(
