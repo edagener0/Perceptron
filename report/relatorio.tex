@@ -109,8 +109,8 @@ de uma soma ponderada, essa média é, ela própria, um único perceptrão com 4
 Com a mesma receita e 200 imagens que nenhum dos perceptrões viu, o modelo acerta \HoldoutOriginal{}
 das imagens originais, \HoldoutMild{} das imagens com perturbações leves e \HoldoutStandard{} das
 imagens com perturbações à intensidade de referência. Mostramos, com uma curva de aprendizagem, mais
-de vinte variações de hiperparâmetros e a comparação entre erro de treino e de teste, que estes
-valores estão perto do limite de uma fronteira de decisão linear sobre píxeis brutos. O código tem
+de vinte variações de hiperparâmetros e a comparação de dois protocolos de avaliação, que os
+ajustes ensaiados deram ganhos modestos. O código tem
 129 testes com 100\% de cobertura de todas as classes e integração contínua.
 \end{abstract}
 
@@ -648,7 +648,7 @@ Todas as classes e membros públicos, protegidos e de pacote têm Javadoc, verif
 \section{Como medimos}
 \label{sec:res-metodo}
 
-Usámos três tipos de medição, do mais rápido ao mais fiável:
+Usámos três protocolos de avaliação:
 \begin{enumerate}
   \item \textbf{Divisões 80/20 repetidas} (sementes 70 a 74): para comparar receitas de treino
     nas mesmas divisões.
@@ -656,12 +656,14 @@ Usámos três tipos de medição, do mais rápido ao mais fiável:
     5 ou 10 grupos; cada imagem é testada exatamente uma vez por um modelo que não a viu, e o
     treino desse modelo usa uma divisão interna 90/10 dos restantes grupos para a paragem
     antecipada. Cada ensaio de cinco grupos mede 1000 originais e 11\,000 imagens em cada cenário
-    de perturbação. É a medição mais fiável e a usada para as decisões finais.
+    de perturbação. Usámos este protocolo para as decisões finais.
   \item \textbf{Modelo de avaliação}: a receita final com 200 originais reservados, medida nesses
     200 e nas suas variantes.
 \end{enumerate}
-Com 11\,000 imagens, o erro-padrão de uma \emph{accuracy} perto de 95\% é cerca de 0,2 pontos
-percentuais (pp); diferenças menores do que isso entre duas configurações não são significativas.
+As variantes do mesmo original produzem previsões dependentes. As quatro atribuições de validação
+cruzada reutilizam os mesmos 1000 originais em grupos diferentes. Apresentamos as diferenças em
+pontos percentuais (pp) de forma descritiva. Uma diferença pequena, por si só, não estabelece
+significância estatística.
 
 \section{O efeito da data augmentation}
 \label{sec:res-augmentation}
@@ -676,8 +678,8 @@ percentuais (pp); diferenças menores do que isso entre duas configurações nã
     \bottomrule
   \end{tabular}
   \caption[Efeito da data augmentation]{Receitas de treino, média de cinco divisões 80/20
-    (sementes 70 a 74). Cada divisão tem 200 originais e 2000 variantes por cenário. Medido com
-    entropia cruzada, antes da escolha da perda final.}
+    (sementes 70 a 74). Cada divisão tem 200 originais e 2000 variantes por cenário. As primeiras
+    seis receitas usam entropia cruzada. A última usa erro quadrático médio.}
   \label{tab:profiles}
 \end{table}
 
@@ -686,8 +688,9 @@ perceptrão acerta 96\% das originais, mas só \BaselineMild{} das levemente per
 \BaselineStandard{} das de referência: os pesos ficam ajustados à posição exata dos traços do
 conjunto de treino. Com a mistura de intensidades, os mesmos cenários sobem para \MixedMild{} e
 \MixedStandard{}, ou seja, cerca de um ponto percentual nas leves e 2,5 nas de referência. Treinar
-mais tempo (até 180 épocas) ou concentrar o aumento em deslocamentos não acrescenta nada de
-significativo.
+mais tempo (até 180 épocas) deu um ganho de 0,09~pp nas perturbações leves face à mistura de
+intensidades e empatou nas de referência. Concentrar o aumento em deslocamentos deu uma
+exatidão menor nas leves e igual nas de referência.
 
 \section{Validação cruzada e escolha da perda}
 \label{sec:res-perda}
@@ -716,8 +719,8 @@ significativo.
     \bottomrule
   \end{tabular}
   \caption[Erro quadrático contra smooth-accuracy]{As duas perdas nas mesmas quatro atribuições
-    de cinco grupos (sementes 201 a 204), totais agregados de 4000 originais e 44\,000 imagens por
-    cenário de perturbação.}
+    de cinco grupos (sementes 201 a 204). Por perda, foram feitas 4000 previsões sobre os mesmos
+    1000 originais e 44\,000 previsões por cenário de perturbação.}
   \label{tab:loss}
 \end{table}
 
@@ -726,9 +729,9 @@ com mistura de intensidades ficam nos 94,5--94,7\% nas perturbações leves e 87
 referência; reduzir a intensidade do aumento (0,55) perde 1,5 pp nas de referência. A
 \cref{tab:loss} compara a \textit{smooth-accuracy} com o erro quadrático nas mesmas quatro
 atribuições: empatam nas originais e a \textit{smooth-accuracy} ganha nas quatro atribuições nos
-dois cenários com perturbações. A diferença é pequena (0,16--0,18 pp), mas consistente, e é a
-esperada: a \textit{smooth-accuracy} gasta o esforço do treino nos exemplos perto da fronteira, que
-são os que as perturbações empurram para o lado errado.
+dois cenários com perturbações. A diferença agregada é de 0,16--0,18 pp. A
+\textit{smooth-accuracy} dá mais peso aos exemplos perto da fronteira, uma possível explicação
+para os ganhos observados nesses cenários.
 
 \section{Média de pesos}
 \label{sec:res-media}
@@ -762,20 +765,16 @@ são os que as perturbações empurram para o lado errado.
   \label{tab:runs}
 \end{table}
 
-As \cref{tab:media,tab:runs} contrastam duas formas de usar várias execuções. Escolher a
-\enquote{melhor} de 3 ou 7 sementes não muda nada (\cref{tab:runs}): com 100 imagens de validação,
-a semente escolhida é a que teve a validação mais favorável, e essa vantagem não se transfere
-para o teste. Já a média de 16 perceptrões (\cref{tab:media}) melhora as originais e as
+As \cref{tab:media,tab:runs} comparam duas formas de usar várias execuções. Escolher a semente
+com menor MSE de validação entre 3 ou 7 deu resultados próximos dos de um único treino no teste
+(\cref{tab:runs}). A média de 16 perceptrões (\cref{tab:media}) melhora as originais e as
 perturbações leves nas quatro atribuições, e as de referência em três: em média
 +\AverageGainOriginal{}~pp, +\AverageGainMild{}~pp e +\AverageGainStandard{}~pp. Os ganhos são
-pequenos mas têm o sinal certo em 11 das 12 comparações.
+positivos em 11 das 12 comparações.
 
-A explicação é estatística. Cada membro é uma estimativa ruidosa do mesmo hiperplano ótimo; o ruído
-vem da inicialização, das variantes aleatórias e da época de paragem, e é em boa parte
-independente entre membros. A média cancela-o, como numa média de medições. Já escolher o melhor
-de vários é uma seleção pelo ruído. Com 30 membros o resultado foi igual ao de 10, o que mostra que
-a variância já está praticamente eliminada; o modelo entregue usa \MemberCount{} por segurança, o
-que custa pouco mais de um minuto de treino.
+A média pode atenuar diferenças entre membros resultantes da inicialização, das variantes
+aleatórias e da época de paragem. Nos ensaios com 10 e 30 membros, os resultados foram semelhantes.
+O treino dos \MemberCount{} membros do modelo entregue demorou pouco mais de um minuto.
 
 \section{À procura de mais: hiperparâmetros e quantidade de dados}
 \label{sec:res-limite}
@@ -815,13 +814,11 @@ imagens de treino (\cref{tab:learning}).
   \label{tab:learning}
 \end{table}
 
-O resultado é claro: \textbf{nenhuma variação melhora de forma significativa}. Cópias por época,
-número de épocas, L2, taxa de aprendizagem, média móvel, intensidade do aumento, perda e dureza da
-perda ficam todos dentro de $\pm0{,}2$~pp da configuração de referência, a margem de ruído. A
-penalização de suavidade, que à partida devia ajudar contra deslocamentos, piora tudo e de forma
-monótona: o aumento de dados já produz pesos suaves, e forçar mais suavidade apaga detalhe útil.
-A curva de aprendizagem sobe cerca de 0,4~pp de 480 para 720 imagens e depois estabiliza: mais imagens do
-mesmo tipo quase não ajudariam.
+Os melhores ganhos face à configuração de referência foram de 0,15~pp nas originais e de
+0,03~pp com perturbações leves. Nenhuma variação superou a configuração de referência no cenário
+de referência. A exatidão desceu nos três cenários à medida que aumentámos a penalização de
+suavidade. De 480 para 720 imagens de treino, a exatidão subiu cerca de 0,4~pp em cada cenário.
+Ao passar de 720 para 776 imagens, a exatidão desceu ligeiramente.
 
 \section{Modelo final}
 \label{sec:res-final}
@@ -867,13 +864,10 @@ atualizações, e a fronteira grosseira entre 3 e 8 aprende-se depressa. A parti
 lentamente até à época \BestEpoch, onde foram guardados os pesos (MSE de treino \BestTrainMse{} e
 de validação \BestValidationMse), e o treino termina 15 épocas depois.
 
-Dois aspetos merecem explicação. Primeiro, as curvas de treino e de validação ficam próximas e
-estabilizam ao mesmo tempo, sem a validação voltar a subir: há pouco sobreajuste, porque as
-variantes novas em cada época impedem os pesos de memorizar as imagens de treino. Segundo, a
-validação fica \emph{abaixo} do treino neste membro. Não é um erro: é um efeito de seleção. Entre
-\MemberCount{} membros escolhemos o de menor MSE de validação, ou seja, o que teve as 100 imagens de
-validação mais fáceis. Na média dos membros a validação (\MemberMseMean) fica acima do treino, como
-esperado.
+Neste membro, as curvas de treino e de validação estabilizam sem uma subida sustentada do MSE
+de validação. A curva de validação fica abaixo da de treino. A figura mostra o membro escolhido
+pelo menor MSE de validação entre os \MemberCount{} membros, cada um com a sua divisão dos dados.
+No conjunto dos membros, o MSE médio de validação (\MemberMseMean) fica acima do de treino.
 
 \begin{figure}[htbp]
   \centering
@@ -900,7 +894,7 @@ esperado.
   \centering
   \begin{tabular}{@{}lrr@{}}
     \toprule
-    Conjunto & Imagens & \emph{Accuracy}\\
+    Conjunto & Previsões & \emph{Accuracy}\\
     \midrule
     200 originais reservados & 200 & \HoldoutOriginal\\
     Com perturbações leves & 2200 & \HoldoutMild\\
@@ -913,13 +907,13 @@ esperado.
   \end{tabular}
   \caption[Desempenho em imagens nunca vistas]{Desempenho da receita final em imagens nunca
     vistas: o modelo de avaliação (MSE \HoldoutMse{} no conjunto de referência) e a validação
-    cruzada com a média de 16 membros por grupo.}
+    cruzada com a média de 16 membros por grupo. Os totais da validação cruzada agregam quatro
+    atribuições dos mesmos 1000 originais.}
   \label{tab:final}
 \end{table}
 
-A \cref{tab:final} resume o desempenho esperado. As duas medições independentes concordam: cerca
-de 97--98\% nas originais, 94,7--94,8\% com perturbações leves e 87,9--88,2\% com perturbações de
-referência.
+Os dois protocolos de avaliação da \cref{tab:final} deram resultados próximos: cerca de 97--98\%
+nas originais, 94,7--94,8\% com perturbações leves e 87,9--88,2\% com perturbações de referência.
 
 \section{Robustez por tipo de perturbação}
 \label{sec:res-robustez}
@@ -975,22 +969,17 @@ Há três observações importantes:
     pelo treino com variantes, não dependem de nenhum píxel isolado. A escala (\StressScale) e a
     rotação (\StressRotation) também são bem toleradas.
   \item \textbf{O ponto fraco são os deslocamentos} (\StressShift{} com deslocamento nos dois
-    eixos, \StressVerticalShift{} só na vertical). É a limitação mais direta de um modelo linear sobre
-    píxeis: o peso de cada posição é fixo, e um deslocamento de 1,5~px move metade do traço para
-    posições com outros pesos. Nenhuma combinação linear dos píxeis é invariante a translações.
-    O deslocamento vertical custa mais do que o horizontal porque o que distingue um 3 de um 8
-    está sobretudo na altura dos fechos dos laços.
+    eixos, \StressVerticalShift{} só na vertical). Cada peso está associado a uma posição fixa.
+    Quando um traço se desloca, passa por píxeis com outros pesos e pode atravessar a fronteira de
+    decisão. Nos ensaios, o deslocamento vertical causou mais erros do que o horizontal.
   \item \textbf{Os erros são assimétricos: o modelo confunde muito mais 3 com 8 do que o
     contrário}, sobretudo com ruído (41 contra 14), espessura do traço e perturbações combinadas.
-    A razão é a forma dos dígitos: um 8 é um 3 com os laços fechados do lado esquerdo. Tudo o que
-    \emph{acrescenta} tinta --- ruído, traço mais grosso, distorções --- pode \enquote{fechar} um 3
-    e torná-lo parecido com um 8; é raro uma perturbação abrir os laços de um 8.
+    Um traço mais grosso pode aproximar as pontas dos arcos à esquerda e dar a um 3 a aparência
+    de um 8. O padrão observado é compatível com essa hipótese.
 \end{enumerate}
 
 Com perturbações combinadas mais fortes do que as de referência, a \emph{accuracy} desce para
-77,50\% (intensidade 1,5) e 66,85\% (intensidade 2,0), em 6000 imagens cada. A queda acelerada
-mostra que a robustez do modelo está calibrada para perturbações até à intensidade de referência,
-o que é coerente com o enunciado (perturbações \enquote{pequenas}).
+77,50\% (intensidade 1,5) e 66,85\% (intensidade 2,0), em 6000 imagens por cenário.
 
 \section{O que o perceptrão aprendeu}
 
@@ -1011,94 +1000,48 @@ manchas são largas e suaves, e não pontuais, que é o que torna o modelo toler
 pequenas rotações; mas continuam presas a posições fixas, o que explica a sensibilidade a
 deslocamentos.
 
-\section{Porque é que este é o limite do modelo}
+\section{Limites observados nos ensaios}
 \label{sec:res-diagnostico}
 
-Três indicadores independentes mostram que o desempenho está limitado pelo modelo e não pelo
-treino:
-\begin{enumerate}
-  \item \textbf{O erro de treino é quase igual ao de teste.} O modelo entregue acerta 98,1\% das
-    1000 imagens com que foi treinado, e a mesma receita acerta \HoldoutOriginal{} e
-    \AverageOriginal{} em imagens nunca vistas. Quando um modelo erra quase tanto no treino como no
-    teste, não há sobreajuste a corrigir: o modelo simplesmente não consegue representar uma
-    fronteira melhor (erro de \emph{viés}, não de \emph{variância}).
-  \item \textbf{A curva de aprendizagem está plana} (\cref{tab:learning}): mais imagens do mesmo
-    tipo dariam ganhos mínimos.
-  \item \textbf{Os hiperparâmetros estão saturados} (\cref{tab:sweeps}): nenhuma das mais de vinte
-    variações sai da margem de ruído.
-\end{enumerate}
-Como termo de comparação, um classificador não linear com núcleo RBF, treinado como diagnóstico
-sobre os mesmos píxeis e divisões, atingiu 98,48\% com perturbações leves e 97,35\% com
-perturbações de referência. A diferença de cerca de 3,6 e 9,4~pp para o perceptrão é o custo da
-fronteira linear imposta pelo enunciado. Sem pré-processamento nem mais neurónios, a única forma
-de a reduzir seria tornar os pesos invariantes a deslocamentos, o que uma função linear dos píxeis
-não consegue.
+O modelo entregue acertou 98,1\% dos 1000 originais usados no treino dos seus membros. Um
+modelo treinado à parte com a mesma receita acertou 196 dos 200 originais reservados
+(\HoldoutOriginal{}). Como são dois modelos avaliados em conjuntos distintos, a diferença entre
+estas taxas não permite medir o sobreajuste do modelo entregue.
 
-\section{Desempenho esperado no Kaggle}
+O aumento de 720 para 776 originais de treino por grupo e as variações de hiperparâmetros deram
+ganhos limitados nas condições testadas (\cref{tab:learning,tab:sweeps}). A sensibilidade aos
+deslocamentos é compatível com uma fronteira linear sobre píxeis em posições fixas.
+Estes ensaios não estabelecem um limite máximo para a exatidão do perceptrão.
 
-O conjunto do Kaggle tem perturbações \enquote{pequenas} que não conhecemos. Os três cenários
-delimitam o resultado: perto de 98\% se as perturbações forem muito ligeiras, cerca de 94,8\% se
-forem como as leves e cerca de 88\% se tiverem a intensidade de referência. O cenário leve é, a
-nosso ver, o mais provável. Os erros restantes concentram-se em dígitos deslocados e em 3
-\enquote{fechados} por tinta a mais, os casos em que a fronteira linear não chega.
+\section{Avaliação no Kaggle}
+
+Os cenários simulados mostram como a exatidão varia com a intensidade das perturbações. A
+intensidade das perturbações do conjunto Kaggle é desconhecida. A exatidão oficial será medida
+na avaliação da competição.
 
 %=====================================================================================================
 \chapter{Conclusões}
 \label{chap:conclusoes}
 
-O trabalho implementou o perceptrão pedido --- uma única unidade sigmoide com 401 pesos sobre os
-400 píxeis brutos --- e levou-o, tanto quanto as medições permitem afirmar, ao limite do que esse
-modelo consegue. As principais conclusões são:
+O modelo entregue é um único perceptrão sigmoide com 401 pesos e recebe diretamente os
+400 píxeis brutos. Num modelo de avaliação treinado com a mesma receita, obtivemos
+\HoldoutOriginal{} nos 200 originais reservados, \HoldoutMild{} com perturbações leves e
+\HoldoutStandard{} à intensidade de referência.
 
-\begin{enumerate}[leftmargin=*, itemsep=4pt]
-  \item \textbf{Um único perceptrão separa bem os 3 dos 8 limpos, mas não as versões
-    perturbadas.} Em imagens nunca vistas, a receita final acerta 97--98\% das originais, cerca de
-    94,8\% das levemente perturbadas e cerca de 88\% das perturbadas à intensidade de referência.
-    A distância entre estes números é a distância entre o problema do conjunto de dados e o
-    problema do Kaggle.
+Nos ensaios 80/20, o aumento de dados com uma mistura de intensidades melhorou a exatidão em
+cerca de 1~pp nas perturbações leves e 2,5~pp nas de referência face ao treino sem aumento. Na
+validação cruzada, a média de pesos trouxe ganhos médios de \AverageGainOriginal{}~pp nas
+originais e de \AverageGainMild{}~pp e \AverageGainStandard{}~pp nos dois cenários de perturbação
+face a um único treino. Os restantes ajustes de treino deram melhorias limitadas nas condições
+testadas.
 
-  \item \textbf{O aumento de dados foi a decisão mais importante.} Sem pré-processamento, a única
-    maneira de o modelo tolerar perturbações é vê-las durante o treino. Gerar variantes novas em
-    cada época, com uma mistura de intensidades, subiu a \emph{accuracy} perturbada em cerca de 1
-    (leves) e 2,5 (referência) pontos percentuais, sem custo nas imagens originais.
+Os deslocamentos foram a perturbação isolada mais difícil, com \StressShift{} de exatidão. Os
+cenários de avaliação são simulados e partilham o gerador usado no aumento de dados. A exatidão
+oficial será medida no Kaggle.
 
-  \item \textbf{Treinar diretamente para a accuracy ajuda um pouco.} A perda
-    \textit{smooth-accuracy}, que aproxima o erro 0--1, foi melhor do que o erro quadrático nas
-    quatro atribuições de grupos com perturbações, porque concentra o treino nos exemplos perto da
-    fronteira.
-
-  \item \textbf{A média de pesos é melhor do que escolher a melhor semente.} Escolher a semente
-    com menor MSE de validação é escolher pelo ruído e não melhora o teste; fazer a média dos pesos
-    de vários perceptrões cancela esse ruído, melhora em 11 de 12 comparações e permite usar as 1000
-    imagens sem perder a paragem antecipada. Por a média de perceptrões ser um perceptrão, a
-    restrição do enunciado mantém-se.
-
-  \item \textbf{O limite é a fronteira linear, não o treino.} Erro de treino igual ao de teste,
-    curva de aprendizagem plana e mais de vinte variações de hiperparâmetros sem efeito mostram
-    que não há margem relevante a ganhar com mais treino, mais épocas ou outros hiperparâmetros.
-    O ponto fraco são os deslocamentos: nenhuma função linear dos píxeis é invariante a
-    translações.
-
-  \item \textbf{Os erros têm uma explicação geométrica.} O modelo aprendeu a detetar o fecho dos
-    laços do lado esquerdo; por isso, perturbações que acrescentam tinta transformam 3 em 8 muito
-    mais vezes do que o contrário.
-
-  \item \textbf{Medir bem foi tão importante como treinar bem.} Os ganhos em jogo nas últimas
-    decisões são de décimas de ponto percentual, da mesma ordem do ruído de uma divisão 80/20.
-    Só a validação cruzada com dezenas de milhares de imagens perturbadas, repetida em várias
-    atribuições, permitiu distinguir melhorias reais de flutuações, e evitou adotar alterações
-    que pareciam boas numa só divisão.
-\end{enumerate}
-
-\paragraph{Limitações.} As perturbações de avaliação são simuladas com o gerador do enunciado; se as
-do Kaggle forem de outro tipo, os números reais podem afastar-se dos medidos. A seleção da receita
-usou estas mesmas simulações, o que pode tornar as estimativas ligeiramente otimistas.
-
-\paragraph{Trabalho futuro.} Dentro das regras, o que poderia ainda ajudar é escolher a mistura de
-intensidades do treino com base no resultado público do Kaggle, se forem permitidas várias
-submissões. Fora delas, o caminho natural seria abandonar a fronteira linear: uma camada escondida
-ou um classificador com núcleo, ou características invariantes a deslocamentos, resolveriam a
-principal fonte de erro identificada neste trabalho.
+\paragraph{Trabalho futuro.} Um conjunto adicional de originais rotulados, reservado para teste,
+permitiria avaliar a receita com dígitos de outras origens e estimar melhor a robustez a
+deslocamentos.
 
 %=====================================================================================================
 \chapter{Referências e ferramentas de IA}
