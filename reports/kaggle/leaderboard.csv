@@ -1,0 +1,3 @@
+submission,model,preprocessing,public_score,selected
+submission-raw-0.861.csv,delivered,none,0.861,yes
+submission-retrainA-0.863.csv,retrainA,none,0.863,yes

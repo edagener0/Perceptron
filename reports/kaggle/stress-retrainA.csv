@@ -1,0 +1,11 @@
+perturbation,images,correct,accuracy,three_as_eight,eight_as_three
+original,200,195,0.97500,4,1
+rotation,2400,2310,0.96250,58,32
+shift,2400,2172,0.90500,129,99
+horizontal_shift,2400,2285,0.95208,72,43
+vertical_shift,2400,2248,0.93667,98,54
+noise,2400,2327,0.96958,48,25
+scale,2400,2332,0.97167,55,13
+stroke,2400,2270,0.94583,77,53
+elastic,2400,2304,0.96000,59,37
+combined,2400,2094,0.87250,170,136

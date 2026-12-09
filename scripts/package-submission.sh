@@ -20,6 +20,7 @@ cp models/model-raw.properties "$group/models/"
 cp reports/{raw-history,raw-runs,holdout-history,holdout-runs}.csv reports/holdout-model.properties "$group/reports/"
 cp reports/experiments/{raw,paired-stress,perturbations,cross-validation,cross-validation-runs,loss-comparison,averaging,sweeps,learning-curve}.csv \
   "$group/reports/experiments/"
+cp -R reports/kaggle "$group/reports/"
 cp -R "$javadoc" "$group/javadoc"
 cp "$jar" "$group/perceptron.jar"
 (cd "$temporary" && "${PYTHON:-python3}" -m zipfile -c delivery.zip PL1-G05)
