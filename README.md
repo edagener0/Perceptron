@@ -26,7 +26,7 @@ sha256sum. O projeto descarrega as versões fixadas e verifica a soma SHA-256 de
 | `make stress` | Mede o modelo guardado por perturbação e conta os erros de 3 para 8 e de 8 para 3. |
 | `make verify` | Executa formatação, análise estática, testes, cobertura por classe, Javadoc e build do JAR. |
 | `make javadoc` | Gera a referência Java em `build/javadoc/index.html`. |
-| `make report` | Gera `report/relatorio.pdf` com LaTeX (latexmk, pgfplots, biblatex); as tabelas vêm dos CSV em `reports/`. |
+| `make report` | Gera `report/relatorio.pdf` com LaTeX (pdflatex, BibTeX e pgfplots; usa latexmk se existir); as tabelas vêm dos CSV em `reports/`. |
 | `make zip` | Empacota o relatório, o código, os testes, o Javadoc, o modelo e o JAR. |
 
 Para gerar o ficheiro Kaggle com o [modelo treinado](models/model-raw.properties), coloca
@@ -39,6 +39,30 @@ make predict EVAL=evalX.csv
 O resultado é `submission.csv`, com cabeçalho `id,label`, IDs a começar em 0 e etiquetas
 `0` para o dígito 3 e `1` para o 8. Se estiveres a usar o JAR da entrega, podes executar
 `java -jar perceptron.jar predict --input evalX.csv` na raiz do pacote extraído.
+
+## Resultado no Kaggle
+
+A competição decorreu a 9 de dezembro de 2026. As duas submissões selecionadas usam os 400
+píxeis brutos, sem pré-processamento. Os ficheiros estão em [reports/kaggle/](reports/kaggle/).
+
+| Submissão | Modelo | Public score |
+| --- | --- | ---: |
+| Modelo entregue | [model-raw.properties](models/model-raw.properties) | 86,1% |
+| Retreino A, geometria 1,4, 8 membros | [model-retrainA.properties](reports/kaggle/model-retrainA.properties) | 86,3% |
+
+As estimativas locais no cenário de referência (87,9% a 88,2%) ficaram a cerca de 2 pontos
+do Kaggle. O cenário leve (94,7% a 94,8%) sobrestimou-o em quase 9 pontos. No `evalX.csv`, o centro
+de massa dos dígitos varia 0,90 px, tanto como no nosso cenário de referência (0,83 px) e muito mais
+do que nos originais de treino (0,20 px), e os deslocamentos são a perturbação que mais erros causa
+na auditoria. Com 200 originais reservados, a receita A teve a mesma exatidão nos
+deslocamentos e ficou ligeiramente abaixo em oito de dez cenários, por isso a diferença de 0,2 pontos
+no Kaggle é ruído.
+
+```bash
+python3 scripts/kaggle_analysis.py stats dataset=data/dataset.csv evalX=data/evalX.csv
+python3 scripts/kaggle_analysis.py perturb data/dataset.csv build/stress-set.csv
+make predict MODEL=reports/kaggle/model-retrainA.properties EVAL=data/evalX.csv
+```
 
 ## Como medimos e treinamos
 
@@ -89,8 +113,8 @@ sob perturbações leves e 97,35% sob perturbações padrão. O modelo entregue 
 sigmoide única pedida no enunciado.
 
 Os conjuntos leve e padrão contêm as imagens reservadas mais dez variantes por imagem. Os
-resultados são locais e dependem da intensidade do gerador. A exatidão oficial será medida no
-Kaggle. `make evaluate` mede os CSV passados ao comando. Com os CSV por defeito, inclui exemplos
+resultados são locais e dependem da intensidade do gerador. No Kaggle, o cenário padrão foi o que
+mais se aproximou do resultado. `make evaluate` mede os CSV passados ao comando. Com os CSV por defeito, inclui exemplos
 usados no treino.
 
 ### Comparação com grupos de teste disjuntos

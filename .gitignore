@@ -26,3 +26,6 @@ report/*.log
 submission.csv
 models/model-search.properties
 report/generated/
+report/*.lol
+report/*.blg
+report/*SAVE-ERROR

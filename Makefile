@@ -207,7 +207,14 @@ diagram: ## Export the draw.io class diagram to PDF
 
 report: ## Build the report PDF (LaTeX; tables are generated from the CSV results)
 	$(PYTHON) report/build_tables.py
-	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error relatorio.tex
+	cd report && if command -v latexmk >/dev/null 2>&1; then \
+	  latexmk -pdf -interaction=nonstopmode -halt-on-error relatorio.tex; \
+	else \
+	  pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex >/dev/null && \
+	  bibtex relatorio >/dev/null && \
+	  pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex >/dev/null && \
+	  pdflatex -interaction=nonstopmode -halt-on-error relatorio.tex; \
+	fi
 
 zip: report javadoc jar ## Build the submission zip (report, code, tests, javadoc, model)
 	PYTHON="$(PYTHON)" bash scripts/package-submission.sh "$(ZIP_NAME)" "$(APP_JAR)" "$(BUILD)/javadoc"

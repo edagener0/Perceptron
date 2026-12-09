@@ -202,8 +202,100 @@ def main() -> None:
                      + [pct(float(r[f"{k}_accuracy"])) for k in ("original", "mild", "standard")])
     (OUT / "learning.tex").write_text(table_body(lines), encoding="utf-8")
 
+    macros += kaggle_tables()
     (OUT / "macros.tex").write_text("".join(macros), encoding="utf-8")
     print(f"LaTeX fragments written to {OUT}")
+
+
+def kaggle_tables() -> list[str]:
+    """Tables and macros of the Kaggle chapter, read from reports/kaggle/."""
+    macros = []
+    board = {r["model"]: r for r in rows("reports/kaggle/leaderboard.csv")}
+    for key, name in (("delivered", "KaggleDelivered"), ("retrainA", "KaggleRetrain")):
+        macros.append(macro(name, pct(float(board[key]["public_score"]), 1)))
+
+    names = {
+        "dataset": "\\code{dataset.csv} (treino)",
+        "light": "Aumento leve (0,5)",
+        "reference": "Aumento de referência (1,0)",
+        "training-mix": "Mistura usada no treino",
+        "training-mix-geometry-1.4": "Mistura com geometria 1,4",
+        "stress-set": "Conjunto de teste simulado",
+        "evalX": "\\textbf{\\code{evalX.csv} (Kaggle)}",
+    }
+    lines = []
+    for r in rows("reports/kaggle/distribution.csv"):
+        lines.append([names[r["set"]], r["images"],
+                      f"$[{num(float(r['min']), 2)};\\ {num(float(r['max']), 2)}]$",
+                      num(float(r["mass_mean"]), 1) + " $\\pm$ " + num(float(r["mass_std"]), 1),
+                      num(float(r["centre_y_std"]), 2) + " / " + num(float(r["centre_x_std"]), 2),
+                      num(float(r["radius_mean"]), 2) + " $\\pm$ " + num(float(r["radius_std"]), 2)])
+        key = "".join(p.title() for p in r["set"].replace(".", "-").split("-"))
+        key = "".join(c for c in key if c.isalpha())
+        macros.append(macro(f"Dist{key}Shift", num(
+            (float(r["centre_y_std"]) + float(r["centre_x_std"])) / 2, 2)))
+        macros.append(macro(f"Dist{key}Radius", num(float(r["radius_std"]), 2)))
+        macros.append(macro(f"Dist{key}Outside", pct(float(r["outside_0_1"]), 0)))
+    (OUT / "kaggle-distribution.tex").write_text(table_body(lines), encoding="utf-8")
+
+    profiles = {"mixed": "mistura", "shift-focused": "deslocamentos"}
+    lines = []
+    for r in rows("reports/kaggle/retraining.csv"):
+        label = "Entregue" if r["model"] == "delivered" else r["model"]
+        lines.append([label, profiles[r["profile"]], num(float(r["geometry"]), 2),
+                      num(float(r["noise"]), 2), r["members"],
+                      f"{r['dataset_correct']}/{r['images']}",
+                      f"{r['stress_correct']}/{r['images']}"])
+    (OUT / "kaggle-retraining.tex").write_text(table_body(lines), encoding="utf-8")
+
+    delivered = {r["perturbation"]: r for r in rows("reports/experiments/perturbations.csv")}
+    retrained = {r["perturbation"]: r for r in rows("reports/kaggle/stress-retrainA.csv")}
+    labels = {
+        "original": "Originais", "rotation": "Rotação", "shift": "Deslocamento nos dois eixos",
+        "horizontal_shift": "Deslocamento horizontal", "vertical_shift": "Deslocamento vertical",
+        "noise": "Ruído", "scale": "Escala", "stroke": "Espessura do traço",
+        "elastic": "Distorção elástica", "combined": "Perturbações combinadas",
+    }
+    lines = []
+    for key, label in labels.items():
+        a, b = float(delivered[key]["accuracy"]), float(retrained[key]["accuracy"])
+        diff = num(100 * (b - a), 2)
+        lines.append([label, delivered[key]["images"], pct(a), pct(b),
+                      f"${'+' if b > a else ''}{diff}$"])
+    (OUT / "kaggle-stress.tex").write_text(table_body(lines), encoding="utf-8")
+
+    kaggle = float(board["delivered"]["public_score"])
+    holdout = properties("reports/holdout-model.properties")
+    averaging = rows("reports/experiments/averaging.csv")
+    mean_all = [r for r in averaging if r["profile"] != "single"]
+    retraining = {r["model"]: r for r in rows("reports/kaggle/retraining.csv")}
+    simulated = int(retraining["delivered"]["stress_correct"]) / int(
+        retraining["delivered"]["images"])
+    estimates = [
+        ("Modelo de avaliação", "200 originais reservados",
+         float(holdout["validation.original_percent"]) / 100),
+        ("Modelo de avaliação", "perturbações leves",
+         float(holdout["validation.mild_percent"]) / 100),
+        ("Modelo de avaliação", "perturbações de referência",
+         float(holdout["validation.standard_percent"]) / 100),
+        ("Validação cruzada, média de 16", "originais", pooled(mean_all, "original")),
+        ("Validação cruzada, média de 16", "perturbações leves", pooled(mean_all, "mild")),
+        ("Validação cruzada, média de 16", "perturbações de referência",
+         pooled(mean_all, "standard")),
+        ("Auditoria por perturbação", "perturbações combinadas",
+         float(delivered["combined"]["accuracy"])),
+        ("Modelo entregue", "conjunto de teste simulado", simulated),
+    ]
+    lines = []
+    for source, scenario, value in estimates:
+        diff = 100 * (value - kaggle)
+        lines.append([source, scenario, pct(value), ("+" if diff > 0 else "") + num(diff, 1)])
+    lines.append(["\\textbf{Kaggle}", "\\textbf{\\code{evalX.csv}, public score}",
+                  f"\\textbf{{{pct(kaggle, 1)}}}", "---"])
+    (OUT / "kaggle-estimates.tex").write_text(table_body(lines), encoding="utf-8")
+    macros.append(macro("KaggleSimulated", pct(simulated, 1)))
+
+    return macros
 
 
 if __name__ == "__main__":
