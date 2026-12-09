@@ -108,12 +108,13 @@ de uma soma ponderada, essa média é, ela própria, um único perceptrão com 4
 
 Com a mesma receita e 200 imagens que nenhum dos perceptrões viu, o modelo acerta \HoldoutOriginal{}
 das imagens originais, \HoldoutMild{} das imagens com perturbações leves e \HoldoutStandard{} das
-imagens com perturbações à intensidade de referência. No conjunto de avaliação do Kaggle obteve
-\textbf{\KaggleDelivered}, e um segundo perceptrão, treinado com perturbações geométricas mais fortes,
-obteve \textbf{\KaggleRetrain}. Comparámos o \code{evalX.csv} com os dados de treino e com as nossas
+imagens com perturbações à intensidade de referência. Na classificação final do Kaggle obteve
+\textbf{\KaggleFinal}, no \KaggleRank.\textsuperscript{o} lugar; na parte pública do conjunto tinha
+obtido \KaggleDelivered. Esse resultado final ficou a menos de 0,5~pontos percentuais das nossas
+estimativas à intensidade de referência. Comparámos o \code{evalX.csv} com os dados de treino e com as nossas
 perturbações simuladas. As imagens do Kaggle estão tão deslocadas como no nosso cenário de
-referência e variam mais em escala, o que explica que o resultado tenha ficado perto da estimativa
-de referência e longe da estimativa com perturbações leves. A auditoria por perturbação indica que a posição dos dígitos é
+referência e variam mais em escala, o que explica que o resultado tenha coincidido com a estimativa
+de referência e ficado longe da estimativa com perturbações leves. A auditoria por perturbação indica que a posição dos dígitos é
 o principal ponto fraco do modelo. Mostramos, com uma curva de aprendizagem, mais de vinte variações de hiperparâmetros, dois
 protocolos de avaliação e seis retreinos após a competição, que os ajustes ensaiados deram ganhos
 modestos: com píxeis brutos, a robustez a deslocamentos é o limite deste perceptrão. O código tem
@@ -154,13 +155,14 @@ as conclusões (\cref{chap:conclusoes}) e as referências e ferramentas de IA
 (\cref{chap:ferramentas}).
 
 \begin{keypoint}[Resultado no Kaggle]
-As duas submissões selecionadas para a classificação final usam os 400 píxeis brutos, sem
+\textbf{Resultado final: \KaggleFinal, \KaggleRank.\textsuperscript{o} lugar} (equipa IA2627P1G5). As
+duas submissões selecionadas para a classificação final usam os 400 píxeis brutos, sem
 pré-processamento:
 \begin{itemize}[nosep]
-  \item \code{models/model-raw.properties}, o modelo descrito neste relatório:
-    \textbf{\KaggleDelivered} (\emph{public score});
+  \item \code{models/model-raw.properties}, o modelo descrito neste relatório
+    (\emph{public score} \KaggleDelivered);
   \item \code{reports/kaggle/model-retrainA.properties}, a mesma receita com perturbações
-    geométricas mais fortes: \textbf{\KaggleRetrain}.
+    geométricas mais fortes (\emph{public score} \KaggleRetrain).
 \end{itemize}
 Os ficheiros foram gerados com \code{make predict EVAL=evalX.csv}. Têm o cabeçalho
 \code{id,label}, uma linha por imagem, identificadores a partir de 0 e etiquetas 0 (dígito 3) ou
@@ -1055,18 +1057,25 @@ usados: modelos, submissões, estatísticas e resultados.
     Retreino A, geometria 1,4 (\cref{sec:kaggle-retreino}) & píxeis brutos & \KaggleRetrain & sim\\
     \bottomrule
   \end{tabularx}
-  \caption[Submissões no Kaggle]{Submissões no Kaggle selecionadas para a classificação final.
-    Ambas recebem os 400 píxeis brutos.}
+  \caption[Submissões no Kaggle]{Submissões no Kaggle selecionadas para a classificação final,
+    com o \emph{public score}, calculado na parte pública do \code{evalX.csv}. Ambas recebem os
+    400 píxeis brutos.}
   \label{tab:kaggle}
 \end{table}
 
-O modelo entregue obteve \textbf{\KaggleDelivered} (\cref{tab:kaggle}). As duas submissões
-recebem os 400 píxeis brutos, como no resto do trabalho.
+Durante a competição, o Kaggle só mostra o \emph{public score}, calculado numa parte do
+\code{evalX.csv}. Aí, o modelo entregue obteve \KaggleDelivered{} e o retreino A \KaggleRetrain{}
+(\cref{tab:kaggle}), o que nos colocava em \KagglePublicRank.\textsuperscript{o} lugar. A
+classificação final usa as restantes imagens e a melhor das duas submissões selecionadas. Nela,
+o grupo obteve \textbf{\KaggleFinal} e terminou em \textbf{\KaggleRank.\textsuperscript{o} lugar}:
+a exatidão subiu 1,6~pp, mas a posição desceu quatro lugares, fora dos cinco primeiros que davam
+bónus.
 
-O \emph{public score} é calculado só numa parte do \code{evalX.csv}; a classificação final usa as
-restantes imagens e pode variar. Para 2000 imagens e uma exatidão de 86\%, o erro-padrão é de
-$\sqrt{0{,}86\cdot0{,}14/2000}\approx0{,}8$~pp, e é maior para a parte pública. Diferenças de alguns
-décimos entre submissões estão dentro desse ruído.
+A variação entre as duas partes é a esperada. Para uma exatidão de 87\% em $n$ imagens, o
+erro-padrão é $\sqrt{0{,}87\cdot0{,}13/n}$: cerca de 0,8~pp com as 2000 imagens, e mais em cada uma
+das partes. Com tantas equipas separadas por décimas, uma diferença deste tamanho basta para
+mudar várias posições. Pela mesma razão, diferenças de alguns décimos entre submissões não
+distinguem os modelos.
 
 \section{Comparação com as estimativas locais}
 \label{sec:kaggle-estimativas}
@@ -1081,15 +1090,16 @@ décimos entre submissões estão dentro desse ruído.
     \bottomrule
   \end{tabular}
   \caption[Estimativas locais contra o Kaggle]{Estimativas locais da exatidão do modelo entregue e
-    da sua receita, comparadas com o resultado no Kaggle. A última coluna é a diferença para
-    \KaggleDelivered. O conjunto de teste simulado é descrito na \cref{sec:kaggle-retreino}.}
+    da sua receita, comparadas com o resultado final no Kaggle. A última coluna é a diferença para
+    \KaggleFinal. O conjunto de teste simulado é descrito na \cref{sec:kaggle-retreino}.}
   \label{tab:kaggle-estimativas}
 \end{table}
 
 A \cref{tab:kaggle-estimativas} mostra que os dois protocolos independentes do
-\cref{chap:resultados} estimaram bem o resultado \emph{no cenário de referência}: 88,2\% no modelo
-de avaliação e 87,9\% na validação cruzada, a cerca de 2~pp do Kaggle. O cenário leve, que
-tínhamos considerado o mais provável, sobrestimou a exatidão em quase 9~pp. As
+\cref{chap:resultados} acertaram no resultado final \emph{no cenário de referência}: 88,2\% no
+modelo de avaliação e 87,9\% na validação cruzada, a 0,5 e 0,2~pp de \KaggleFinal. A auditoria com
+perturbações combinadas (87,6\%) ficou a 0,1~pp. O cenário leve, que tínhamos considerado o mais
+provável, sobrestimou a exatidão em 7~pp. As
 \enquote{pequenas} transformações do enunciado são, afinal, comparáveis à intensidade 1,0 do
 nosso gerador, e não a 0,5. A secção seguinte mostra porquê.
 
@@ -1141,9 +1151,10 @@ uma das 1000 imagens com os mesmos \code{Augmenter} usados no treino.
 \end{enumerate}
 
 Com dígitos tão deslocados como no cenário de referência e mais variação de escala, é de esperar
-uma exatidão perto ou um pouco abaixo da desse cenário. Foi o que aconteceu: 86,1\% no Kaggle,
-contra 87,6--88,2\% nas estimativas de referência. As perturbações do Kaggle foram geradas por
-outro gerador, com outra mistura de transformações, o que também contribui para a diferença.
+uma exatidão perto da desse cenário. Foi o que aconteceu: \KaggleFinal{} no resultado final do
+Kaggle, contra 87,6--88,2\% nas estimativas de referência. A maior variação de escala do
+\code{evalX.csv} parece ter sido compensada por outras diferenças entre os dois geradores, como a
+espessura média do traço, que o nosso aumenta mais.
 
 A posição é a variação que mais pesa. Na auditoria da \cref{sec:res-robustez}, os deslocamentos nos
 dois eixos foram a perturbação isolada mais difícil (\StressShift), e o \code{evalX.csv} tem
@@ -1177,9 +1188,9 @@ treino de todos os modelos, este conjunto mede robustez, não generalização.
 
 Todas as receitas ficaram entre 889 e 892 acertos em 1000 no conjunto simulado
 (\cref{tab:retreino}). Submetemos a receita A, a melhor neste ensaio, que obteve
-\KaggleRetrain{} no Kaggle, contra \KaggleDelivered{} do modelo entregue. As duas submissões
-diferem em 30 das 2000 etiquetas, e a diferença de 0,2~pp está bem abaixo do erro-padrão da
-\cref{sec:kaggle-resultado}.
+\KaggleRetrain{} na parte pública do Kaggle, contra \KaggleDelivered{} do modelo entregue. As duas
+submissões diferem em 30 das 2000 etiquetas, e a diferença de 0,2~pp está bem abaixo do
+erro-padrão da \cref{sec:kaggle-resultado}.
 
 Depois da competição, verificámos se a receita A é de facto melhor. Treinámos com ela um modelo
 de avaliação, com os mesmos 200 originais reservados do \cref{chap:resultados}, e repetimos a
@@ -1215,8 +1226,8 @@ os dígitos, e as receitas acabam todas no mesmo valor.
 
 \begin{itemize}
   \item \textbf{As estimativas locais funcionaram, mas escolhemos o cenário errado.} O cenário de
-    referência previu o Kaggle com cerca de 2~pp de erro. O cenário leve, que tomámos como o mais
-    provável, falhou por quase 9~pp. Medir antes a distribuição das imagens de avaliação
+    referência previu o resultado final com menos de 0,5~pp de erro. O cenário leve, que tomámos
+    como o mais provável, falhou por 7~pp. Medir antes a distribuição das imagens de avaliação
     (\cref{tab:distribuicao}), sem usar etiquetas, teria mostrado qual era o cenário certo.
   \item \textbf{A posição é o ponto fraco.} O \code{evalX.csv} tem dígitos tão deslocados como o
     cenário de referência, e os deslocamentos são a perturbação isolada que mais erros causa. A
@@ -1225,6 +1236,10 @@ os dígitos, e as receitas acabam todas no mesmo valor.
     fortes e as mais de vinte variações do \cref{chap:resultados} ficaram todos a poucas décimas
     uns dos outros. Para fazer melhor, seria preciso dar ao modelo informação invariante à posição,
     o que um único neurónio sobre píxeis brutos não consegue.
+  \item \textbf{O \emph{public score} é uma amostra.} A exatidão subiu 1,6~pp da parte pública para
+    a privada, e a posição desceu de \KagglePublicRank.\textsuperscript{o} para
+    \KaggleRank.\textsuperscript{o}. Com as equipas separadas por décimas, a ordem na parte pública
+    não garantia a posição final.
   \item \textbf{Número de pesos.} O desempate da competição favorece menos pesos. Os nossos 401 são
     o mínimo para um perceptrão que recebe os 400 píxeis.
 \end{itemize}
@@ -1234,7 +1249,8 @@ os dígitos, e as receitas acabam todas no mesmo valor.
 \label{chap:conclusoes}
 
 O modelo entregue é um único perceptrão sigmoide com 401 pesos que recebe diretamente os 400
-píxeis brutos. No Kaggle obteve \textbf{\KaggleDelivered}. Num modelo de avaliação treinado com a
+píxeis brutos. Na classificação final do Kaggle obteve \textbf{\KaggleFinal}, no
+\KaggleRank.\textsuperscript{o} lugar. Num modelo de avaliação treinado com a
 mesma receita, obtivemos \HoldoutOriginal{} nos 200 originais reservados, \HoldoutMild{} com
 perturbações leves e \HoldoutStandard{} à intensidade de referência.
 
@@ -1248,7 +1264,8 @@ perturbações leves e \HoldoutStandard{} à intensidade de referência.
     \AverageGainMild{}~pp e \AverageGainStandard{}~pp nos dois cenários de perturbação. O
     resultado continua a ser um único perceptrão com 401 pesos.
   \item \textbf{As estimativas locais foram fiáveis no cenário certo.} O cenário de referência
-    previu o Kaggle com cerca de 2~pp de erro. O cenário leve sobrestimou-o em quase 9~pp. As
+    previu o resultado final do Kaggle com menos de 0,5~pp de erro. O cenário leve sobrestimou-o
+    em 7~pp. As
     imagens de avaliação estão tão deslocadas como no cenário de referência e variam mais em
     escala.
   \item \textbf{O limite do modelo é a posição dos dígitos.} Os deslocamentos foram a perturbação

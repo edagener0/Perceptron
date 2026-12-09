@@ -264,7 +264,13 @@ def kaggle_tables() -> list[str]:
                       f"${'+' if b > a else ''}{diff}$"])
     (OUT / "kaggle-stress.tex").write_text(table_body(lines), encoding="utf-8")
 
-    kaggle = float(board["delivered"]["public_score"])
+    final = rows("reports/kaggle/final.csv")[0]
+    kaggle = float(final["private_score"])
+    macros += [
+        macro("KaggleFinal", pct(kaggle, 1)),
+        macro("KaggleRank", final["final_rank"]),
+        macro("KagglePublicRank", final["public_rank"]),
+    ]
     holdout = properties("reports/holdout-model.properties")
     averaging = rows("reports/experiments/averaging.csv")
     mean_all = [r for r in averaging if r["profile"] != "single"]
@@ -289,8 +295,11 @@ def kaggle_tables() -> list[str]:
     lines = []
     for source, scenario, value in estimates:
         diff = 100 * (value - kaggle)
-        lines.append([source, scenario, pct(value), ("+" if diff > 0 else "") + num(diff, 1)])
-    lines.append(["\\textbf{Kaggle}", "\\textbf{\\code{evalX.csv}, public score}",
+        lines.append([source, scenario, pct(value), f"${'+' if diff > 0 else ''}{num(diff, 1)}$"])
+    public = float(board["delivered"]["public_score"])
+    lines.append(["Kaggle, modelo entregue", "parte pública do \\code{evalX.csv}", pct(public, 1),
+                  f"${num(100 * (public - kaggle), 1)}$"])
+    lines.append(["\\textbf{Kaggle, resultado final}", "\\textbf{parte privada do \\code{evalX.csv}}",
                   f"\\textbf{{{pct(kaggle, 1)}}}", "---"])
     (OUT / "kaggle-estimates.tex").write_text(table_body(lines), encoding="utf-8")
     macros.append(macro("KaggleSimulated", pct(simulated, 1)))

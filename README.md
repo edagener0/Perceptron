@@ -42,7 +42,8 @@ O resultado é `submission.csv`, com cabeçalho `id,label`, IDs a começar em 0 
 
 ## Resultado no Kaggle
 
-A competição decorreu a 9 de dezembro de 2026. As duas submissões selecionadas usam os 400
+A competição decorreu a 9 de dezembro de 2026. **Resultado final: 87,7%, 8.º lugar** (equipa
+IA2627P1G5). Na parte pública estávamos em 4.º. As duas submissões selecionadas usam os 400
 píxeis brutos, sem pré-processamento. Os ficheiros estão em [reports/kaggle/](reports/kaggle/).
 
 | Submissão | Modelo | Public score |
@@ -50,8 +51,8 @@ píxeis brutos, sem pré-processamento. Os ficheiros estão em [reports/kaggle/]
 | Modelo entregue | [model-raw.properties](models/model-raw.properties) | 86,1% |
 | Retreino A, geometria 1,4, 8 membros | [model-retrainA.properties](reports/kaggle/model-retrainA.properties) | 86,3% |
 
-As estimativas locais no cenário de referência (87,9% a 88,2%) ficaram a cerca de 2 pontos
-do Kaggle. O cenário leve (94,7% a 94,8%) sobrestimou-o em quase 9 pontos. No `evalX.csv`, o centro
+As estimativas locais no cenário de referência (87,9% a 88,2%) ficaram a menos de 0,5 pontos
+do resultado final. O cenário leve (94,7% a 94,8%) sobrestimou-o em 7 pontos. No `evalX.csv`, o centro
 de massa dos dígitos varia 0,90 px, tanto como no nosso cenário de referência (0,83 px) e muito mais
 do que nos originais de treino (0,20 px), e os deslocamentos são a perturbação que mais erros causa
 na auditoria. Com 200 originais reservados, a receita A teve a mesma exatidão nos
