@@ -108,16 +108,12 @@ de uma soma ponderada, essa média é, ela própria, um único perceptrão com 4
 
 Com a mesma receita e 200 imagens que nenhum dos perceptrões viu, o modelo acerta \HoldoutOriginal{}
 das imagens originais, \HoldoutMild{} das imagens com perturbações leves e \HoldoutStandard{} das
-imagens com perturbações à intensidade de referência. Na classificação final do Kaggle obteve
-\textbf{\KaggleFinal}, no \KaggleRank.\textsuperscript{o} lugar; na parte pública do conjunto tinha
-obtido \KaggleDelivered. Esse resultado final ficou a menos de 0,5~pontos percentuais das nossas
-estimativas à intensidade de referência. Comparámos o \code{evalX.csv} com os dados de treino e com as nossas
-perturbações simuladas. As imagens do Kaggle estão tão deslocadas como no nosso cenário de
-referência e variam mais em escala, o que explica que o resultado tenha coincidido com a estimativa
-de referência e ficado longe da estimativa com perturbações leves. A auditoria por perturbação indica que a posição dos dígitos é
-o principal ponto fraco do modelo. Mostramos, com uma curva de aprendizagem, mais de vinte variações de hiperparâmetros, dois
-protocolos de avaliação e seis retreinos após a competição, que os ajustes ensaiados deram ganhos
-modestos: com píxeis brutos, a robustez a deslocamentos é o limite deste perceptrão. O código tem
+imagens com perturbações à intensidade de referência. A equipa terminou no
+\KaggleRank.\textsuperscript{o} lugar no Kaggle, com \textbf{\KaggleFinal} na classificação privada.
+O cenário de referência deu as estimativas mais próximas desse resultado. No \code{evalX.csv},
+a dispersão do centro de massa dos dígitos foi próxima da observada no cenário de referência, e
+o raio de giração variou mais. Na auditoria local, os deslocamentos foram a perturbação isolada
+que mais reduziu a exatidão. Os ajustes de treino deram ganhos modestos nos ensaios. O código tem
 129 testes com 100\% de cobertura de todas as classes e integração contínua.
 \end{abstract}
 
@@ -408,8 +404,8 @@ para impedir que um modelo antigo com pré-processamento seja usado por engano.
 
 \section{Três cenários de avaliação}
 
-Como não conhecemos a intensidade das perturbações do Kaggle, todas as medições usam três
-conjuntos construídos a partir das \emph{mesmas} imagens reservadas:
+Antes da competição, a intensidade das perturbações do Kaggle era desconhecida. Para a avaliação
+local, usámos três conjuntos construídos a partir das \emph{mesmas} imagens reservadas:
 \begin{description}
   \item[Originais] as imagens tal como estão --- cenário otimista;
   \item[Perturbações leves] as originais e dez variantes de cada à intensidade 0,5;
@@ -419,9 +415,9 @@ As variantes de teste são geradas \emph{depois} da divisão e só a partir das 
 para que nenhuma informação das imagens de teste chegue ao treino.
 
 Antes da competição, lemos as \enquote{pequenas} perturbações do enunciado como próximas do
-cenário leve e tratámos o de referência como pessimista. O \cref{chap:kaggle} mostra que essa
-leitura estava errada: as imagens do Kaggle são comparáveis ao cenário de referência, e a
-exatidão obtida ficou próxima da estimativa desse cenário.
+cenário leve e tratámos o de referência como pessimista. Na comparação retrospetiva do
+\cref{chap:kaggle}, as estimativas do cenário de referência ficaram mais próximas da exatidão
+obtida e a dispersão da posição dos dígitos do Kaggle também foi semelhante à desse cenário.
 
 \section{Perda que aproxima a accuracy}
 
@@ -1067,15 +1063,9 @@ Durante a competição, o Kaggle só mostra o \emph{public score}, calculado num
 \code{evalX.csv}. Aí, o modelo entregue obteve \KaggleDelivered{} e o retreino A \KaggleRetrain{}
 (\cref{tab:kaggle}), o que nos colocava em \KagglePublicRank.\textsuperscript{o} lugar. A
 classificação final usa as restantes imagens e a melhor das duas submissões selecionadas. Nela,
-o grupo obteve \textbf{\KaggleFinal} e terminou em \textbf{\KaggleRank.\textsuperscript{o} lugar}:
-a exatidão subiu 1,6~pp, mas a posição desceu quatro lugares, fora dos cinco primeiros que davam
-bónus.
-
-A variação entre as duas partes é a esperada. Para uma exatidão de 87\% em $n$ imagens, o
-erro-padrão é $\sqrt{0{,}87\cdot0{,}13/n}$: cerca de 0,8~pp com as 2000 imagens, e mais em cada uma
-das partes. Com tantas equipas separadas por décimas, uma diferença deste tamanho basta para
-mudar várias posições. Pela mesma razão, diferenças de alguns décimos entre submissões não
-distinguem os modelos.
+a equipa obteve \textbf{\KaggleFinal} e terminou em \textbf{\KaggleRank.\textsuperscript{o} lugar},
+fora dos cinco primeiros que davam bónus. O registo disponível contém o resultado privado da
+equipa. Para o atribuir a um modelo, seria preciso consultar o resultado privado de cada submissão.
 
 \section{Comparação com as estimativas locais}
 \label{sec:kaggle-estimativas}
@@ -1090,29 +1080,29 @@ distinguem os modelos.
     \bottomrule
   \end{tabular}
   \caption[Estimativas locais contra o Kaggle]{Estimativas locais da exatidão do modelo entregue e
-    da sua receita, comparadas com o resultado final no Kaggle. A última coluna é a diferença para
-    \KaggleFinal. O conjunto de teste simulado é descrito na \cref{sec:kaggle-retreino}.}
+    da sua receita, comparadas com o resultado privado da equipa no Kaggle. A última coluna apresenta
+    a diferença para \KaggleFinal{}, arredondada a uma casa decimal. O conjunto de teste simulado é
+    descrito na \cref{sec:kaggle-retreino}.}
   \label{tab:kaggle-estimativas}
 \end{table}
 
-A \cref{tab:kaggle-estimativas} mostra que os dois protocolos independentes do
-\cref{chap:resultados} acertaram no resultado final \emph{no cenário de referência}: 88,2\% no
-modelo de avaliação e 87,9\% na validação cruzada, a 0,5 e 0,2~pp de \KaggleFinal. A auditoria com
-perturbações combinadas (87,6\%) ficou a 0,1~pp. O cenário leve, que tínhamos considerado o mais
-provável, sobrestimou a exatidão em 7~pp. As
-\enquote{pequenas} transformações do enunciado são, afinal, comparáveis à intensidade 1,0 do
-nosso gerador, e não a 0,5. A secção seguinte mostra porquê.
+Na comparação retrospetiva da \cref{tab:kaggle-estimativas}, o cenário de referência ficou mais
+próximo do resultado privado. A exatidão foi \HoldoutStandard{} no modelo de avaliação e
+\AverageStandard{} na validação cruzada, respetivamente 0,53 e 0,18~pp acima de
+\KaggleFinal. A auditoria com perturbações combinadas (87,58\%) ficou 0,12~pp abaixo. As duas
+estimativas do cenário leve ficaram cerca de 7~pp acima do resultado privado.
 
 \section{A distribuição do conjunto de avaliação}
 \label{sec:kaggle-distribuicao}
 
 Sem as etiquetas, ainda podemos comparar as imagens do \code{evalX.csv} com as de treino e com as
-nossas perturbações simuladas. Para cada imagem calculámos três medidas: a \emph{massa de tinta}
-(soma dos 400 valores, que cresce com a espessura do traço), o \emph{centro de massa} (posição
-média do traço, ponderada pela intensidade) e o \emph{raio de giração} (distância média do traço
-ao centro de massa, que mede o tamanho do dígito). A \cref{tab:distribuicao} mostra a média e a
-dispersão destas medidas. Para as perturbações simuladas, foram geradas cinco variantes de cada
-uma das 1000 imagens com os mesmos \code{Augmenter} usados no treino.
+nossas perturbações simuladas. Para cada imagem calculámos a \emph{massa de tinta} (soma das
+intensidades), o \emph{centro de massa} (posição média ponderada pela intensidade) e o
+\emph{raio de giração} (raiz da média ponderada das distâncias quadráticas ao centro de massa).
+O script limita cada valor a $[0,1]$ apenas para calcular estas três medidas. O mínimo, o máximo
+e a proporção de valores fora desse intervalo são calculados sobre os valores originais. A
+\cref{tab:distribuicao} resume as medidas. Para as perturbações simuladas, foram geradas cinco
+variantes de cada uma das 1000 imagens com os mesmos \code{Augmenter} usados no treino.
 
 \begin{table}[htbp]
   \centering
@@ -1139,27 +1129,22 @@ uma das 1000 imagens com os mesmos \code{Augmenter} usados no treino.
     nosso cenário de referência (\DistReferenceShift~px) e quase o dobro do cenário leve
     (\DistLightShift~px). A mistura de intensidades usada no treino fica entre os dois
     (\DistTrainingMixShift~px), abaixo do Kaggle.
-  \item \textbf{Escala.} O tamanho dos dígitos do \code{evalX.csv} varia mais do que em qualquer
-    um dos nossos cenários: o desvio-padrão do raio de giração é \DistEvalxRadius~px, contra
+  \item \textbf{Tamanho.} O raio de giração dos dígitos do \code{evalX.csv} varia mais do que em
+    qualquer um dos nossos cenários: o desvio-padrão é \DistEvalxRadius~px, contra
     \DistReferenceRadius~px no cenário de referência e \DistDatasetRadius~px nos originais.
-  \item \textbf{Espessura.} A massa de tinta média do \code{evalX.csv} é igual à dos originais,
-    mas mais dispersa: o traço engrossa e afina. O nosso gerador aumenta a massa média, ou seja,
-    engrossa o traço mais vezes do que o afina.
+  \item \textbf{Massa de tinta.} No \code{evalX.csv}, a média é próxima da dos originais e a
+    dispersão é maior. As nossas variantes têm massa média superior à dos originais. Esta
+    medida depende da espessura, do tamanho e das intensidades do traço.
   \item \textbf{Valores.} \DistDatasetOutside{} dos valores de \code{dataset.csv} estão fora de
     $[0,1]$, entre $-0{,}13$ e $1{,}12$. O \code{evalX.csv} está limitado a $[0,1]$, tal como as
     nossas variantes, que são a maior parte dos exemplos de treino.
 \end{enumerate}
 
-Com dígitos tão deslocados como no cenário de referência e mais variação de escala, é de esperar
-uma exatidão perto da desse cenário. Foi o que aconteceu: \KaggleFinal{} no resultado final do
-Kaggle, contra 87,6--88,2\% nas estimativas de referência. A maior variação de escala do
-\code{evalX.csv} parece ter sido compensada por outras diferenças entre os dois geradores, como a
-espessura média do traço, que o nosso aumenta mais.
-
-A posição é a variação que mais pesa. Na auditoria da \cref{sec:res-robustez}, os deslocamentos nos
-dois eixos foram a perturbação isolada mais difícil (\StressShift), e o \code{evalX.csv} tem
-dígitos tão deslocados como o nosso cenário de referência. Um perceptrão sobre píxeis brutos
-associa cada peso a uma posição fixa da grelha, por isso não consegue ser invariante a translações.
+A dispersão da posição dos dígitos no \code{evalX.csv} é semelhante à do cenário de referência.
+Na auditoria da \cref{sec:res-robustez}, os deslocamentos nos dois eixos foram a perturbação
+isolada mais difícil (\StressShift). Estes resultados sugerem que a posição pode ter contribuído
+para os erros no Kaggle. Para quantificar esse contributo e o de outras variações, seriam
+necessárias as etiquetas das imagens de avaliação.
 
 \section{Retreino com perturbações geométricas mais fortes}
 \label{sec:kaggle-retreino}
@@ -1167,10 +1152,11 @@ associa cada peso a uma posição fixa da grelha, por isso não consegue ser inv
 Durante a competição tentámos melhorar o resultado treinando o perceptrão com
 deslocamentos e escalas mais fortes, para que os pesos aprendessem a tolerar as variações do
 \code{evalX.csv}. Comparámos seis receitas num \emph{conjunto de teste simulado}: as 1000
-imagens de \code{dataset.csv} com deslocamento gaussiano de $\sigma=0{,}9$~px em cada eixo
-(como no \code{evalX.csv}), escala entre 0,85 e 1,15, rotação até $12^\circ$ e ruído esparso
-(\code{scripts/kaggle\_analysis.py perturb}, semente 7). Como estes originais foram usados no
-treino de todos os modelos, este conjunto mede robustez, não generalização.
+imagens de \code{dataset.csv} com deslocamento gaussiano de $\sigma=0{,}9$~px em cada eixo,
+escala entre 0,85 e 1,15, rotação até $12^\circ$ e ruído esparso
+(\code{scripts/kaggle\_analysis.py perturb}, semente 7). A escolha de $\sigma$ baseou-se na
+dispersão do centro de massa observada no conjunto do Kaggle. Este ensaio mede a robustez a
+perturbações de originais já usados no treino.
 
 \begin{table}[htbp]
   \centering
@@ -1188,13 +1174,13 @@ treino de todos os modelos, este conjunto mede robustez, não generalização.
 
 Todas as receitas ficaram entre 889 e 892 acertos em 1000 no conjunto simulado
 (\cref{tab:retreino}). Submetemos a receita A, a melhor neste ensaio, que obteve
-\KaggleRetrain{} na parte pública do Kaggle, contra \KaggleDelivered{} do modelo entregue. As duas
-submissões diferem em 30 das 2000 etiquetas, e a diferença de 0,2~pp está bem abaixo do
-erro-padrão da \cref{sec:kaggle-resultado}.
+\KaggleRetrain{} na parte pública do Kaggle, contra \KaggleDelivered{} do modelo entregue.
+O ganho público foi de 0,2~pp. As duas submissões produzem previsões diferentes em 30 das
+2000 imagens do conjunto completo.
 
-Depois da competição, verificámos se a receita A é de facto melhor. Treinámos com ela um modelo
-de avaliação, com os mesmos 200 originais reservados do \cref{chap:resultados}, e repetimos a
-auditoria por perturbação (\cref{tab:kaggle-stress}).
+Depois da competição, treinámos um modelo de avaliação da receita A com 64 membros, usando os
+mesmos 200 originais reservados do \cref{chap:resultados}, e repetimos a auditoria por perturbação
+(\cref{tab:kaggle-stress}). O modelo A submetido na competição usou oito membros.
 
 \begin{table}[htbp]
   \centering
@@ -1211,35 +1197,25 @@ auditoria por perturbação (\cref{tab:kaggle-stress}).
   \label{tab:kaggle-stress}
 \end{table}
 
-A receita A tem exatamente a mesma exatidão com deslocamentos nos dois eixos (90,50\%) e fica
-ligeiramente abaixo em oito dos dez cenários. A vantagem no Kaggle é, portanto, ruído. Mantemos a
-receita entregue como modelo principal.
-
-Mais perturbações no treino não resolvem o problema porque o modelo é linear. Para tolerar um
-deslocamento, um perceptrão só pode espalhar cada peso pelas posições vizinhas, o que equivale a
-desfocar o detetor da \cref{fig:pesos}. As zonas que distinguem o 3 do 8 (os laços do lado
-esquerdo) ficam então menos nítidas. O que se ganha nos deslocamentos perde-se na distinção entre
-os dígitos, e as receitas acabam todas no mesmo valor.
+Na auditoria, as duas receitas obtiveram 90,50\% com deslocamentos nos dois eixos. A receita A
+ficou abaixo em oito dos dez cenários. No ensaio à intensidade de referência da
+\cref{tab:final}, com dez variantes por original, o modelo de avaliação da receita A obteve
+88,50\%, face a \HoldoutStandard{} para a receita entregue. Como as diferenças observadas
+foram pequenas e em sentidos diferentes, mantivemos a receita entregue como principal.
 
 \section{Discussão}
 \label{sec:kaggle-discussao}
 
 \begin{itemize}
-  \item \textbf{As estimativas locais funcionaram, mas escolhemos o cenário errado.} O cenário de
-    referência previu o resultado final com menos de 0,5~pp de erro. O cenário leve, que tomámos
-    como o mais provável, falhou por 7~pp. Medir antes a distribuição das imagens de avaliação
-    (\cref{tab:distribuicao}), sem usar etiquetas, teria mostrado qual era o cenário certo.
-  \item \textbf{A posição é o ponto fraco.} O \code{evalX.csv} tem dígitos tão deslocados como o
-    cenário de referência, e os deslocamentos são a perturbação isolada que mais erros causa. A
-    maior variação de escala e a espessura do traço somam-se a esse efeito.
-  \item \textbf{Com píxeis brutos, a receita está no limite.} Seis retreinos com perturbações mais
-    fortes e as mais de vinte variações do \cref{chap:resultados} ficaram todos a poucas décimas
-    uns dos outros. Para fazer melhor, seria preciso dar ao modelo informação invariante à posição,
-    o que um único neurónio sobre píxeis brutos não consegue.
-  \item \textbf{O \emph{public score} é uma amostra.} A exatidão subiu 1,6~pp da parte pública para
-    a privada, e a posição desceu de \KagglePublicRank.\textsuperscript{o} para
-    \KaggleRank.\textsuperscript{o}. Com as equipas separadas por décimas, a ordem na parte pública
-    não garantia a posição final.
+  \item \textbf{O cenário de referência foi o mais próximo.} O cenário leve sobrestimou a
+    exatidão. A análise das imagens de avaliação ajuda a interpretar essa diferença, em especial
+    pela dispersão da posição dos dígitos.
+  \item \textbf{Os deslocamentos foram o ponto fraco na auditoria local.} Reforçar as perturbações
+    geométricas no treino da receita A manteve a exatidão de 90,50\% nos deslocamentos em ambos os
+    eixos. Os melhores ganhos dos restantes ajustes foram pequenos nas condições testadas.
+  \item \textbf{A classificação mudou entre as duas partes.} A equipa estava em
+    \KagglePublicRank.\textsuperscript{o} na parte pública e terminou em
+    \KaggleRank.\textsuperscript{o} na classificação privada.
   \item \textbf{Número de pesos.} O desempate da competição favorece menos pesos. Os nossos 401 são
     o mínimo para um perceptrão que recebe os 400 píxeis.
 \end{itemize}
@@ -1249,38 +1225,31 @@ os dígitos, e as receitas acabam todas no mesmo valor.
 \label{chap:conclusoes}
 
 O modelo entregue é um único perceptrão sigmoide com 401 pesos que recebe diretamente os 400
-píxeis brutos. Na classificação final do Kaggle obteve \textbf{\KaggleFinal}, no
-\KaggleRank.\textsuperscript{o} lugar. Num modelo de avaliação treinado com a
+píxeis brutos. Na classificação privada do Kaggle, a equipa terminou no
+\KaggleRank.\textsuperscript{o} lugar, com \textbf{\KaggleFinal}. Num modelo de avaliação treinado com a
 mesma receita, obtivemos \HoldoutOriginal{} nos 200 originais reservados, \HoldoutMild{} com
 perturbações leves e \HoldoutStandard{} à intensidade de referência.
 
 \begin{enumerate}
   \item \textbf{O aumento de dados foi a decisão que mais pesou.} Nos ensaios 80/20, a mistura de
     intensidades melhorou a exatidão em cerca de 1~pp nas perturbações leves e 2,5~pp nas de
-    referência, face ao treino sem aumento. Sem ele, o resultado no Kaggle seria previsivelmente
-    pior, porque as imagens de avaliação são comparáveis ao cenário de referência.
-  \item \textbf{A média de pesos é um ganho sem custo.} Na validação cruzada, a média de 16
+    referência, face ao treino sem aumento.
+  \item \textbf{A média de pesos manteve o custo de previsão.} Na validação cruzada, a média de 16
     perceptrões trouxe ganhos médios de \AverageGainOriginal{}~pp nas originais e de
     \AverageGainMild{}~pp e \AverageGainStandard{}~pp nos dois cenários de perturbação. O
     resultado continua a ser um único perceptrão com 401 pesos.
-  \item \textbf{As estimativas locais foram fiáveis no cenário certo.} O cenário de referência
-    previu o resultado final do Kaggle com menos de 0,5~pp de erro. O cenário leve sobrestimou-o
-    em 7~pp. As
-    imagens de avaliação estão tão deslocadas como no cenário de referência e variam mais em
-    escala.
-  \item \textbf{O limite do modelo é a posição dos dígitos.} Os deslocamentos foram a perturbação
-    isolada mais difícil (\StressShift), e o \code{evalX.csv} tem dígitos tão deslocados como o
-    nosso cenário de referência. Um perceptrão sobre píxeis
-    brutos não é invariante a translações. Nem treinar com mais deslocamentos nem ajustar
-    hiperparâmetros mudou isso de forma mensurável.
+  \item \textbf{O cenário de referência deu as estimativas mais próximas.} A exatidão medida
+    localmente nesse cenário ficou 0,18 a 0,53~pp acima do resultado privado, consoante o
+    protocolo. No cenário leve, a diferença foi de cerca de 7~pp.
+  \item \textbf{Os deslocamentos foram o ponto fraco na auditoria local.} Entre as perturbações
+    isoladas, causaram mais erros (\StressShift{} de exatidão). No \code{evalX.csv}, a dispersão
+    da posição dos dígitos foi semelhante à do
+    cenário de referência. Os ajustes de treino produziram ganhos pequenos nas condições testadas.
 \end{enumerate}
 
-\paragraph{Trabalho futuro.} Dentro das regras, os passos mais promissores são: (i)~calibrar o
-aumento de dados pela distribuição das imagens de avaliação (\cref{tab:distribuicao}), em especial
-mais variação de escala e uma espessura que afine tanto quanto engrossa; (ii)~limitar também a
-$[0,1]$ os originais de treino, como recomenda o enunciado, para que tenham a mesma escala de
-valores do \code{evalX.csv}; e (iii)~um conjunto adicional de originais rotulados, reservado para
-teste, para avaliar a receita com dígitos de outras origens.
+\paragraph{Trabalho futuro.} Um conjunto adicional de originais rotulados, reservado para teste,
+permitiria avaliar a receita com dígitos de outras origens e medir separadamente o efeito de
+deslocamentos, mudanças de escala e variações de espessura.
 
 %=====================================================================================================
 \chapter{Referências e ferramentas de IA}
